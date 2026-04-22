@@ -59,6 +59,7 @@ npm install
    - `supabase/migrations/0001_initial_schema.sql` — tables + RLS
    - `supabase/migrations/0002_onboarding.sql` — onboarding tracking column
    - `supabase/migrations/0003_delete_account.sql` — secure account-deletion RPC
+   - `supabase/migrations/0004_delete_account_fix.sql` — drops the RPC's direct `storage.objects` delete (forbidden by newer Supabase builds); storage cleanup now happens client-side via the Storage API before the RPC runs
 3. **Storage** → create the buckets in `supabase/storage.md` and apply the policies there.
 4. **Authentication → URL Configuration** → set Site URL to `califyai://auth/callback` and add `califyai://**` to the redirect allowlist. (Otherwise email confirmation links bounce to `localhost:3000`.)
 5. **Authentication → Providers** → enable Email (confirmations on) and Google. Paste your **Google Web client** ID + secret into the Google provider config.

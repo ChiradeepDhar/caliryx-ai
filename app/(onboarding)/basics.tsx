@@ -1,6 +1,6 @@
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -24,12 +24,89 @@ const MAX_DOB = (() => {
   return d;
 })();
 
+type HeightUnit = 'cm' | 'ft_in';
+
+const CM_PER_INCH = 2.54;
+const INCHES_PER_FOOT = 12;
+
+/** Round a number to the nearest integer, guarding against NaN. */
+const round = (n: number) => (Number.isFinite(n) ? Math.round(n) : 0);
+
+/** Convert cm -> { ft, in } rounded to whole inches. */
+function cmToFtIn(cm: number): { ft: number; inches: number } {
+  if (!cm || cm <= 0) return { ft: 0, inches: 0 };
+  const totalInches = cm / CM_PER_INCH;
+  let ft = Math.floor(totalInches / INCHES_PER_FOOT);
+  let inches = Math.round(totalInches - ft * INCHES_PER_FOOT);
+  // Handle the round-up edge case: 71.6 in -> 5 ft 12 in -> 6 ft 0 in.
+  if (inches === INCHES_PER_FOOT) {
+    ft += 1;
+    inches = 0;
+  }
+  return { ft, inches };
+}
+
+/** Convert { ft, in } -> cm, rounded to the nearest whole cm. */
+function ftInToCm(ft: number, inches: number): number {
+  return round((ft || 0) * INCHES_PER_FOOT * CM_PER_INCH + (inches || 0) * CM_PER_INCH);
+}
+
 export default function OnboardingBasics() {
   const router = useRouter();
   const draft = useOnboardingDraft();
-  const [heightText, setHeightText] = useState(
+
+  // Height state — we store the canonical cm in the Zustand draft, but the
+  // UI can be toggled between cm and ft/in. Switching units preserves the
+  // value by auto-converting so the user never loses what they typed.
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>('cm');
+  const [cmText, setCmText] = useState(
     draft.heightCm != null ? String(draft.heightCm) : '',
   );
+  const initialFtIn = cmToFtIn(draft.heightCm ?? 0);
+  const [ftText, setFtText] = useState(
+    draft.heightCm != null ? String(initialFtIn.ft) : '',
+  );
+  const [inText, setInText] = useState(
+    draft.heightCm != null ? String(initialFtIn.inches) : '',
+  );
+
+  const handleUnitChange = (next: HeightUnit) => {
+    if (next === heightUnit) return;
+    if (next === 'ft_in') {
+      // Coming from cm — pre-fill ft/in from the current cm value.
+      const cm = Number(cmText);
+      if (cm > 0) {
+        const { ft, inches } = cmToFtIn(cm);
+        setFtText(String(ft));
+        setInText(String(inches));
+      }
+    } else {
+      // Coming from ft/in — pre-fill cm from the current ft/in values.
+      const cm = ftInToCm(Number(ftText), Number(inText));
+      if (cm > 0) setCmText(String(cm));
+    }
+    setHeightUnit(next);
+  };
+
+  // The canonical height in cm — always derived from whichever unit the
+  // user is currently editing in, so validation & draft writes have one
+  // source of truth.
+  const heightCm = useMemo(() => {
+    if (heightUnit === 'cm') return Number(cmText) || 0;
+    return ftInToCm(Number(ftText), Number(inText));
+  }, [heightUnit, cmText, ftText, inText]);
+
+  // Conversion hint shown below the input in the *other* unit, so the user
+  // gets immediate feedback that they entered something sensible.
+  const heightHint = useMemo(() => {
+    if (heightCm < 50) return '';
+    if (heightUnit === 'cm') {
+      const { ft, inches } = cmToFtIn(heightCm);
+      return `\u2248 ${ft} ft ${inches} in`;
+    }
+    return `\u2248 ${heightCm} cm`;
+  }, [heightUnit, heightCm]);
+
   const [showPicker, setShowPicker] = useState(false);
   const [dob, setDob] = useState<Date | null>(
     draft.dobISO ? new Date(draft.dobISO) : null,
@@ -43,16 +120,18 @@ export default function OnboardingBasics() {
     if (selected) setDob(selected);
   };
 
-  const canContinue = !!draft.sex && !!dob && !!heightText && Number(heightText) > 50;
+  const canContinue = !!draft.sex && !!dob && heightCm >= 100 && heightCm <= 250;
 
   const handleNext = () => {
-    const heightCm = Number(heightText);
     if (!draft.sex || !dob || !heightCm) {
       Alert.alert('Incomplete', 'Please fill in all fields.');
       return;
     }
     if (heightCm < 100 || heightCm > 250) {
-      Alert.alert('Unusual height', 'Please enter a height between 100 and 250 cm.');
+      Alert.alert(
+        'Unusual height',
+        'Please enter a height between 100 cm (3 ft 3 in) and 250 cm (8 ft 2 in).',
+      );
       return;
     }
     draft.set({
@@ -115,15 +194,80 @@ export default function OnboardingBasics() {
             </View>
           )}
 
-          <Text style={styles.label}>Height (cm)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. 175"
-            keyboardType="number-pad"
-            value={heightText}
-            onChangeText={setHeightText}
-            maxLength={3}
-          />
+          <View style={styles.heightLabelRow}>
+            <Text style={styles.label}>Height</Text>
+            <View style={styles.unitToggle}>
+              <Pressable
+                style={[
+                  styles.unitOption,
+                  heightUnit === 'cm' && styles.unitOptionActive,
+                ]}
+                onPress={() => handleUnitChange('cm')}
+              >
+                <Text
+                  style={[
+                    styles.unitOptionText,
+                    heightUnit === 'cm' && styles.unitOptionTextActive,
+                  ]}
+                >
+                  cm
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.unitOption,
+                  heightUnit === 'ft_in' && styles.unitOptionActive,
+                ]}
+                onPress={() => handleUnitChange('ft_in')}
+              >
+                <Text
+                  style={[
+                    styles.unitOptionText,
+                    heightUnit === 'ft_in' && styles.unitOptionTextActive,
+                  ]}
+                >
+                  ft / in
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {heightUnit === 'cm' ? (
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 175"
+              keyboardType="number-pad"
+              value={cmText}
+              onChangeText={setCmText}
+              maxLength={3}
+            />
+          ) : (
+            <View style={styles.ftInRow}>
+              <View style={styles.ftInField}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="5"
+                  keyboardType="number-pad"
+                  value={ftText}
+                  onChangeText={setFtText}
+                  maxLength={1}
+                />
+                <Text style={styles.ftInSuffix}>ft</Text>
+              </View>
+              <View style={styles.ftInField}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="9"
+                  keyboardType="number-pad"
+                  value={inText}
+                  onChangeText={setInText}
+                  maxLength={2}
+                />
+                <Text style={styles.ftInSuffix}>in</Text>
+              </View>
+            </View>
+          )}
+          {!!heightHint && <Text style={styles.heightHint}>{heightHint}</Text>}
         </ScrollView>
 
         <View style={styles.footer}>
@@ -180,6 +324,51 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   iosPickerDoneText: { fontSize: 15, fontWeight: '600', color: '#111827' },
+
+  // Height: label row + unit toggle + ft/in fields
+  heightLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    marginBottom: 6,
+  },
+  unitToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#f3f4f6',
+    borderRadius: 10,
+    padding: 3,
+  },
+  unitOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  unitOptionActive: {
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  unitOptionText: { fontSize: 13, fontWeight: '600', color: '#6b7280' },
+  unitOptionTextActive: { color: '#111827' },
+  ftInRow: { flexDirection: 'row', gap: 10 },
+  ftInField: {
+    flex: 1,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  ftInSuffix: {
+    position: 'absolute',
+    right: 14,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#9ca3af',
+  },
+  heightHint: { fontSize: 13, color: '#6b7280', marginTop: 6 },
+
   footer: { paddingHorizontal: 24, paddingVertical: 16, borderTopWidth: 1, borderTopColor: '#f3f4f6' },
   cta: { backgroundColor: '#111827', borderRadius: 14, paddingVertical: 16, alignItems: 'center' },
   ctaDisabled: { opacity: 0.4 },

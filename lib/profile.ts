@@ -61,14 +61,25 @@ export function useUpdateProfile() {
 /**
  * Permanently deletes the current user's account and all associated data.
  *
- * Calls the `delete_current_user` Postgres RPC (migration 0003), which runs
- * with SECURITY DEFINER so it can delete from `auth.users`. Deletion of the
- * auth row cascades to every user-owned table via ON DELETE CASCADE foreign
- * keys, and the RPC also removes any files under the user's folder in the
- * progress-photos bucket.
+ * Two-step flow:
  *
- * After the RPC succeeds the session is invalid server-side; callers should
- * immediately call `signOut({ scope: 'local' })` to clear local tokens.
+ *   1. Purge the user's files from the `progress-photos` Storage bucket
+ *      using the Storage API. We must do this from the client because
+ *      Supabase blocks direct writes to `storage.objects` (even from a
+ *      SECURITY DEFINER SQL function) with:
+ *        "Direct deletion from storage tables is not allowed.
+ *         Use the Storage API instead."
+ *      The caller's JWT satisfies the bucket's "progress_photos own delete"
+ *      RLS policy, so no privilege escalation is needed.
+ *
+ *   2. Call the `delete_current_user` RPC (migration 0003 + 0004), which
+ *      runs with SECURITY DEFINER and deletes the auth.users row. Every
+ *      user-owned table has an ON DELETE CASCADE FK to auth.users(id), so a
+ *      single `delete` purges profile, food_logs, workouts, measurements,
+ *      progress_photos rows, etc. in one atomic transaction.
+ *
+ * After the RPC succeeds, the session is invalid server-side. Callers must
+ * immediately call `signOut()` to drop the local SecureStore tokens.
  */
 export function useDeleteAccount() {
   const { user } = useAuth();
@@ -76,6 +87,40 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: async (): Promise<void> => {
       if (!user) throw new Error('Not signed in.');
+
+      // ---- Step 1: storage cleanup ---------------------------------------
+      // Best-effort: failures here are logged but do not block the account
+      // deletion. Worst case, a handful of orphaned photos survive in the
+      // bucket — not ideal, but far better than leaving an undeletable
+      // account. `list` defaults to 100 entries; we explicitly page through
+      // in case the user has uploaded more.
+      try {
+        const folder = user.id;
+        const bucket = supabase.storage.from('progress-photos');
+        // Page through until list() returns fewer than the limit.
+        const limit = 1000;
+        let offset = 0;
+        // eslint-disable-next-line no-constant-condition
+        while (true) {
+          const { data: files, error: listErr } = await bucket.list(folder, {
+            limit,
+            offset,
+          });
+          if (listErr) throw listErr;
+          if (!files || files.length === 0) break;
+          const paths = files.map((f) => `${folder}/${f.name}`);
+          const { error: removeErr } = await bucket.remove(paths);
+          if (removeErr) throw removeErr;
+          if (files.length < limit) break;
+          offset += files.length;
+        }
+      } catch (e) {
+        // Non-fatal. Don't throw — proceed with auth-row deletion.
+        // eslint-disable-next-line no-console
+        console.warn('[deleteAccount] storage cleanup failed:', e);
+      }
+
+      // ---- Step 2: delete the auth row (cascades through the DB) ---------
       const { error } = await supabase.rpc('delete_current_user');
       if (error) throw error;
     },
