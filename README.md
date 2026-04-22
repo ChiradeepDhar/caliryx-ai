@@ -1,50 +1,225 @@
-# Welcome to your Expo app 👋
+# Calify AI
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Production-grade React Native / Expo app for calorie & macro tracking, workout logging, progress tracking, and social fitness. Supabase-powered backend with row-level security end to end.
 
-## Get started
+[![CI](https://github.com/ChiradeepDhar/Calify-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/ChiradeepDhar/Calify-AI/actions/workflows/ci.yml)
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## Tech stack
 
-2. Start the app
+| Layer | Choice |
+|---|---|
+| Framework | Expo SDK 54 + expo-router (file-based routing) |
+| Language | TypeScript (strict) |
+| Backend | Supabase — Postgres + Auth + Storage + Realtime |
+| Auth | Email/password + Google (expo-auth-session). Apple deferred to scale phase. |
+| Server state | `@tanstack/react-query` |
+| Client state | `zustand` (onboarding draft, etc.) |
+| Forms | `react-hook-form` + `zod` |
+| Secure storage | `expo-secure-store` (chunked for iOS 2KB session limit) |
+| Monetization | RevenueCat (planned, Phase 3) |
+| Health sync | Apple Health / Health Connect (planned, Phase 3) |
 
-   ```bash
-   npx expo start
-   ```
+App identifiers: `com.califyai.app` (iOS bundle + Android package), `califyai://` (deep-link scheme).
 
-In the output, you'll find options to open the app in a
+---
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Status
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+Phase 1 (Foundation) and Phase 2a (Onboarding) are complete.
 
-## Get a fresh project
+- Expo + expo-router + TypeScript scaffold
+- 5-tab navigation: **Home / Nutrition / Workouts / Progress / Profile**
+- Auth group with sign-in / sign-up screens (email + Google)
+- Supabase client with chunked SecureStore session adapter
+- 3-state auth gate (signed-out → auth; signed-in & not onboarded → onboarding; onboarded → tabs)
+- Onboarding flow: welcome → basics (sex, DOB, height) → activity (weight, activity level) → goal (lose/maintain/gain) with live TDEE + macro preview
+- TDEE calculator (Mifflin-St Jeor) with g/kg macro targets anchored to bodyweight (not a naive percentage split)
+- Home dashboard wired to real profile goals; Profile tab shows goals/body/subscription/integrations sections
+- Account deletion (GDPR "right to erasure") — SECURITY DEFINER RPC + type-to-confirm modal
+- Initial migrations cover 11 tables with RLS: profiles, foods, food_logs, exercises, workouts, workout_sets, measurements, progress_photos, friendships, posts, post_likes
 
-When you're ready, run:
+Next up: Phase 2b (Nutrition) — barcode scanner, USDA / Open Food Facts search, food logging, daily macro totals.
+
+---
+
+## Setup
+
+### 1. Install
 
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### 2. Create a Supabase project
 
-## Learn more
+1. Create a project at <https://app.supabase.com>.
+2. **SQL Editor** → run each migration in order:
+   - `supabase/migrations/0001_initial_schema.sql` — tables + RLS
+   - `supabase/migrations/0002_onboarding.sql` — onboarding tracking column
+   - `supabase/migrations/0003_delete_account.sql` — secure account-deletion RPC
+3. **Storage** → create the buckets in `supabase/storage.md` and apply the policies there.
+4. **Authentication → URL Configuration** → set Site URL to `califyai://auth/callback` and add `califyai://**` to the redirect allowlist. (Otherwise email confirmation links bounce to `localhost:3000`.)
+5. **Authentication → Providers** → enable Email (confirmations on) and Google. Paste your **Google Web client** ID + secret into the Google provider config.
 
-To learn more about developing your project with Expo, look at the following resources:
+### 3. Configure environment
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+cp .env.example .env
+```
 
-## Join the community
+Fill in:
 
-Join our community of developers creating universal apps.
+| Variable | Where to get it |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API (anon / public key — **not** service_role) |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Google Cloud Console → Credentials → OAuth 2.0 (iOS type) |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | Google Cloud Console → Credentials → OAuth 2.0 (Android type, with SHA-1 of your debug keystore) |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google Cloud Console → Credentials → OAuth 2.0 (Web type) — also pasted into Supabase |
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+> **Never commit the `service_role` key.** It bypasses RLS. Only the `anon` key belongs in `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+
+To get the SHA-1 for the Android client ID (local dev):
+
+```bash
+keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android
+```
+
+### 4. Run
+
+```bash
+npm run start        # Metro (scan QR with Expo Go)
+npm run ios          # iOS simulator (macOS)
+npm run android      # Android emulator
+```
+
+Phase 3+ features (RevenueCat, AdMob, HealthKit) require a **dev client**, not Expo Go:
+
+```bash
+npx expo prebuild
+npx expo run:ios      # or run:android
+```
+
+---
+
+## Project layout
+
+```
+app/
+  _layout.tsx              Root providers + 3-state auth gate
+  (auth)/                  Sign-in / sign-up
+  (onboarding)/            Welcome / basics / activity / goal
+  (tabs)/                  Main app (5 tabs)
+components/
+  pill-select.tsx          Shared pill-style selector (row/column)
+  screen-placeholder.tsx   Reusable empty-state screen
+  ui/icon-symbol.*.tsx     SF Symbols (iOS) + Material (Android) icons
+hooks/                     Theme hooks
+lib/
+  supabase.ts              Typed Supabase client w/ chunked SecureStore adapter
+  auth.tsx                 AuthProvider + useAuth hook (email + Google)
+  profile.ts               useProfile / useUpdateProfile / useDeleteAccount
+  query.tsx                React-Query provider
+  fitness/tdee.ts          Mifflin-St Jeor BMR + TDEE + g/kg macro targets
+  stores/onboarding.ts     Zustand draft store for the onboarding flow
+types/
+  database.ts              Hand-written DB types (replace with `supabase gen types` when schema stabilises)
+supabase/
+  migrations/              SQL migrations (run in numeric order)
+  storage.md               Storage bucket + policy docs
+.github/
+  workflows/ci.yml         Type-check + lint on every PR and push
+  dependabot.yml           Weekly dependency + Actions updates
+```
+
+---
+
+## Security model
+
+This app treats the client as untrusted — which is correct: a determined user *will* bypass any UI-level restriction. Defence lives on the server.
+
+### Row-Level Security (RLS)
+Every user-owned table has RLS enabled with the pattern:
+
+```sql
+using (user_id = auth.uid()) with check (user_id = auth.uid())
+```
+
+Read and write are gated by the caller's JWT. The `anon` public key in the client cannot read or write another user's data — the Postgres role enforces it, not the app code.
+
+### Account deletion (GDPR / CCPA compliance)
+
+`supabase/migrations/0003_delete_account.sql` defines `public.delete_current_user()`. It is:
+
+- **`SECURITY DEFINER`** — runs as the function owner, so it can delete from `auth.users` (which the `authenticated` role cannot do directly).
+- **Self-only** — the body hard-codes the target to `auth.uid()`, so a caller can only delete themselves.
+- **`revoke execute … from public; grant execute … to authenticated`** — anon keys cannot call it.
+- **Atomic** — `delete from auth.users` cascades through every `on delete cascade` FK in the schema, purging all user-owned rows in one transaction.
+- **Storage-aware** — the function also deletes the user's folder in the `progress-photos` bucket (Postgres CASCADE doesn't touch Storage).
+- **Anonymizes, not destroys, shared data** — `foods` and `exercises` use `on delete set null` on `created_by`, so public-library entries survive the author leaving.
+
+The client UI (`app/(tabs)/profile.tsx` → Danger Zone) requires the user to **type `DELETE`** to arm the action, preventing muscle-memory taps.
+
+### Secret handling
+- All secrets live in `.env`, which is gitignored. `.env.example` documents the required keys with no values.
+- `EXPO_PUBLIC_*` variables are shipped to the client bundle by design — treat them as public. Never put the Supabase **service-role** key behind this prefix (or in the client at all).
+- iOS SecureStore has a 2KB per-key limit; `lib/supabase.ts` implements a chunked adapter so long JWTs (refresh tokens) don't silently truncate.
+- Signing assets (`.p8`, `.p12`, `.jks`, `.keystore`, `.mobileprovision`) are gitignored. Use `eas credentials` — never commit them.
+
+### Reporting vulnerabilities
+See [`SECURITY.md`](./SECURITY.md).
+
+---
+
+## Roadmap
+
+### Phase 2b — Nutrition (next)
+- Barcode scanner (`expo-camera`), Open Food Facts lookup, USDA FoodData Central search, manual entry
+- Meal-type logging, daily macro totals on Home dashboard
+- Recent foods + favourites
+
+### Phase 2c — Workouts
+- Seeded exercise library, live session UI, rest timer, set/rep/weight capture, PR tracking
+
+### Phase 2d — Progress
+- Weight + measurements entry, progress photos to Storage, trend charts (`victory-native` or `react-native-skia`)
+
+### Phase 3 — Native integrations & monetization
+- Health sync: `react-native-health` (iOS) + `react-native-health-connect` (Android)
+- Subscriptions: `react-native-purchases` (RevenueCat) — Pro tier gating
+- Ads: `react-native-google-mobile-ads` (banner on free tier)
+- Push notifications: `expo-notifications`
+- OTA updates: `eas update`
+
+### Phase 4 — Social & Apple Sign-In
+- Friends + requests UI (schema already supports it)
+- Activity feed with RLS-scoped visibility
+- Likes, milestone auto-posts
+- Apple Sign-In via `expo-apple-authentication`
+
+### Phase 5 — Ship
+- EAS Build profiles (dev / preview / production)
+- App Store + Play Store listings, privacy manifests
+- Sentry crash reporting
+- CI: type-check + lint on PR, `eas build` on tag
+
+---
+
+## Commands
+
+```bash
+npm run start          # Start Metro
+npm run ios            # iOS simulator
+npm run android        # Android emulator
+npm run web            # Web (experimental)
+npm run lint           # ESLint
+npx tsc --noEmit       # Type-check
+```
+
+---
+
+## License
+
+MIT — see [`LICENSE`](./LICENSE).

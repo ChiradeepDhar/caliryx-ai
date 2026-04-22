@@ -1,43 +1,89 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+# ============================================================================
+# Calify AI — .gitignore
+# Anything listed here MUST NOT be committed. Treat additions to this file
+# like a security review: the default is to exclude, we explicitly allow.
+# ============================================================================
 
-# dependencies
+# ---- Secrets & environment ----
+# Every .env variant except .env.example. EXPO_PUBLIC_* is shipped to the
+# client bundle, but the VALUES still identify *your* project — keep them out
+# of source control.
+.env
+.env.*
+!.env.example
+
+# Any file literally named "secrets" — paranoid safety net.
+secrets
+secrets.*
+*.secret
+*.secrets
+
+# Service-account / API key dumps that tooling sometimes drops here.
+google-services.json
+GoogleService-Info.plist
+*-service-account*.json
+credentials.json
+
+# Apple signing assets (never commit — use EAS credentials)
+*.p8
+*.p12
+*.key
+*.pem
+*.jks
+*.keystore
+*.mobileprovision
+*.orig.*
+
+# ---- Dependencies ----
 node_modules/
 
-# Expo
+# ---- Expo ----
 .expo/
 dist/
 web-build/
 expo-env.d.ts
-
-# Native
-.kotlin/
-*.orig.*
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-
-# Metro
 .metro-health-check*
 
-# debug
+# Expo generated native projects — we run prebuild on-demand via EAS.
+# Comment these out and commit if you fork to a bare workflow.
+/ios
+/android
+
+# ---- Build artefacts ----
+*.tsbuildinfo
+*.log
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+pnpm-debug.*
 
-# macOS
+# ---- Native toolchain caches ----
+.kotlin/
+.gradle/
+
+# ---- Editor / OS ----
 .DS_Store
-*.pem
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+*.iml
 
-# local env files
-.env*.local
+# We *do* ship .vscode/extensions.json + settings.json (team tooling) so this
+# list is surgical rather than a blanket `.vscode/`.
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
 
-# typescript
-*.tsbuildinfo
+# ---- Test / coverage ----
+coverage/
+.nyc_output/
 
-app-example
+# ---- Sentry / EAS local caches ----
+.sentryclirc
+.eas/
 
-# generated native folders
-/ios
-/android
+# ---- Legacy scaffold leftovers ----
+app-example/

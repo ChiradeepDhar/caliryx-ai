@@ -1,0 +1,99 @@
+import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import type { Session, User } from '@supabase/supabase-js';
+import * as AuthSession from 'expo-auth-session';
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
+
+import { supabase } from '@/lib/supabase';
+
+WebBrowser.maybeCompleteAuthSession();
+
+type AuthContextValue = {
+  session: Session | null;
+  user: User | null;
+  loading: boolean;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signUpWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: PropsWithChildren) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [, googleResponse, promptGoogleAsync] = Google.useAuthRequest({
+    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
+    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+    scopes: ['openid', 'profile', 'email'],
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setSession(data.session);
+      setLoading(false);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+    });
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (googleResponse?.type !== 'success') return;
+    const idToken = googleResponse.params.id_token ?? googleResponse.authentication?.idToken;
+    if (!idToken) return;
+    supabase.auth
+      .signInWithIdToken({ provider: 'google', token: idToken })
+      .catch((err) => console.error('[auth] google signIn failed', err));
+  }, [googleResponse]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      session,
+      user: session?.user ?? null,
+      loading,
+      async signInWithEmail(email, password) {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      },
+      async signUpWithEmail(email, password) {
+        const redirectTo = AuthSession.makeRedirectUri({ scheme: 'califyai', path: 'auth/callback' });
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: redirectTo },
+        });
+        if (error) throw error;
+      },
+      async signInWithGoogle() {
+        await promptGoogleAsync();
+      },
+      async signOut() {
+        // scope: 'local' clears the on-device session without a /logout round-trip.
+        // Avoids spurious "Network request failed" on flaky connections and is the
+        // recommended pattern for mobile apps — the refresh token stays valid on
+        // the server until it naturally expires.
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
+        if (error) throw error;
+      },
+    }),
+    [session, loading, promptGoogleAsync],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
+  return ctx;
+}

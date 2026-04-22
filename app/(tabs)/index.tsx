@@ -1,98 +1,140 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { useAuth } from '@/lib/auth';
+import { useProfile } from '@/lib/profile';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const { user } = useAuth();
+  const { data: profile } = useProfile();
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  const firstName =
+    profile?.display_name?.split(' ')[0] ??
+    user?.user_metadata?.full_name?.split(' ')[0] ??
+    user?.email?.split('@')[0];
+
+  const calGoal = profile?.daily_calorie_goal ?? 0;
+  const proteinGoal = profile?.protein_goal_g ?? 0;
+  const carbsGoal = profile?.carbs_goal_g ?? 0;
+  const fatGoal = profile?.fat_goal_g ?? 0;
+
+  // Phase 2b: real "eaten" values come from food_logs. Zeroed for now.
+  const calEaten = 0;
+  const proteinEaten = 0;
+  const carbsEaten = 0;
+  const fatEaten = 0;
+
+  const calPct = calGoal > 0 ? Math.min(100, (calEaten / calGoal) * 100) : 0;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.date}>{today}</Text>
+        <Text style={styles.greeting}>Hi {firstName ?? 'there'} 👋</Text>
+
+        <View style={styles.card}>
+          <Text style={styles.cardLabel}>Calories today</Text>
+          <Text style={styles.cardValue}>
+            {calEaten.toLocaleString()} / {calGoal.toLocaleString()} kcal
+          </Text>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${calPct}%` }]} />
+          </View>
+          <Text style={styles.remaining}>
+            {calGoal > 0 ? `${(calGoal - calEaten).toLocaleString()} kcal remaining` : 'Set a goal in Profile'}
+          </Text>
+        </View>
+
+        <View style={styles.row}>
+          <MacroCard
+            label="Protein"
+            eaten={proteinEaten}
+            goal={proteinGoal}
+            accent="#059669"
+          />
+          <MacroCard label="Carbs" eaten={carbsEaten} goal={carbsGoal} accent="#d97706" />
+          <MacroCard label="Fat" eaten={fatEaten} goal={fatGoal} accent="#7c3aed" />
+        </View>
+
+        <Text style={styles.sectionTitle}>Today&apos;s log</Text>
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyText}>No entries yet.</Text>
+          <Text style={styles.emptyHint}>Tap the Nutrition tab to log a meal.</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function MacroCard({
+  label,
+  eaten,
+  goal,
+  accent,
+}: {
+  label: string;
+  eaten: number;
+  goal: number;
+  accent: string;
+}) {
+  const pct = goal > 0 ? Math.min(100, (eaten / goal) * 100) : 0;
+  return (
+    <View style={[styles.card, styles.macroCard]}>
+      <View style={[styles.macroDot, { backgroundColor: accent }]} />
+      <Text style={styles.macroLabel}>{label}</Text>
+      <Text style={styles.macroValue}>
+        {eaten}g / {goal}g
+      </Text>
+      <View style={[styles.progressTrack, { marginTop: 8 }]}>
+        <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: accent }]} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  safe: { flex: 1, backgroundColor: '#fff' },
+  container: { padding: 20, gap: 14 },
+  date: { fontSize: 13, color: '#6b7280', marginBottom: -6 },
+  greeting: { fontSize: 28, fontWeight: '700', marginBottom: 8 },
+  card: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#f3f4f6',
+  },
+  cardLabel: { fontSize: 13, color: '#6b7280', marginBottom: 6 },
+  cardValue: { fontSize: 22, fontWeight: '700' },
+  progressTrack: {
+    height: 8,
+    backgroundColor: '#e5e7eb',
+    borderRadius: 4,
+    marginTop: 12,
+    overflow: 'hidden',
+  },
+  progressFill: { height: '100%', backgroundColor: '#111827' },
+  remaining: { fontSize: 13, color: '#6b7280', marginTop: 8 },
+  row: { flexDirection: 'row', gap: 10 },
+  macroCard: { flex: 1, padding: 14 },
+  macroDot: { width: 8, height: 8, borderRadius: 4, marginBottom: 6 },
+  macroLabel: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
+  macroValue: { fontSize: 15, fontWeight: '700', marginTop: 2 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: 12, marginBottom: 4 },
+  emptyState: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 16,
+    padding: 28,
     alignItems: 'center',
-    gap: 8,
+    borderWidth: 1,
+    borderColor: '#f3f4f6',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  emptyText: { fontSize: 15, fontWeight: '600', color: '#374151' },
+  emptyHint: { fontSize: 13, color: '#9ca3af', marginTop: 4 },
 });

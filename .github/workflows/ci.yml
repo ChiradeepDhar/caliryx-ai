@@ -1,0 +1,49 @@
+# Calify AI — CI
+#
+# Runs on every push to main and every pull request. Fails the build if:
+#   - TypeScript type-check fails, OR
+#   - ESLint reports any errors.
+#
+# No secrets are needed — we don't touch Supabase or the app bundle here.
+# Native build + EAS submit live in a separate workflow (added in Phase 5).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck-and-lint:
+    name: Type-check + lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        # `npm ci` enforces package-lock.json — reproducible, catches drift.
+        run: npm ci
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
