@@ -1,12 +1,17 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/lib/auth';
+import { useDailyFoodLogs } from '@/lib/foods';
+import { MEAL_LABEL, macrosForLog, totalsForDay } from '@/lib/nutrition/totals';
 import { useProfile } from '@/lib/profile';
 
 export default function HomeScreen() {
   const { user } = useAuth();
   const { data: profile } = useProfile();
+  const { data: logs } = useDailyFoodLogs();
 
   const today = new Date().toLocaleDateString(undefined, {
     weekday: 'long',
@@ -24,13 +29,12 @@ export default function HomeScreen() {
   const carbsGoal = profile?.carbs_goal_g ?? 0;
   const fatGoal = profile?.fat_goal_g ?? 0;
 
-  // Phase 2b: real "eaten" values come from food_logs. Zeroed for now.
-  const calEaten = 0;
-  const proteinEaten = 0;
-  const carbsEaten = 0;
-  const fatEaten = 0;
+  // Real daily totals, computed from today's food_log rows (same hook the
+  // Nutrition tab uses — react-query de-dupes the single network trip).
+  const totals = useMemo(() => totalsForDay(logs ?? []), [logs]);
 
-  const calPct = calGoal > 0 ? Math.min(100, (calEaten / calGoal) * 100) : 0;
+  const calPct = calGoal > 0 ? Math.min(100, (totals.calories / calGoal) * 100) : 0;
+  const recent = useMemo(() => (logs ?? []).slice(-3).reverse(), [logs]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -41,32 +45,68 @@ export default function HomeScreen() {
         <View style={styles.card}>
           <Text style={styles.cardLabel}>Calories today</Text>
           <Text style={styles.cardValue}>
-            {calEaten.toLocaleString()} / {calGoal.toLocaleString()} kcal
+            {totals.calories.toLocaleString()} / {calGoal.toLocaleString()} kcal
           </Text>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${calPct}%` }]} />
           </View>
           <Text style={styles.remaining}>
-            {calGoal > 0 ? `${(calGoal - calEaten).toLocaleString()} kcal remaining` : 'Set a goal in Profile'}
+            {calGoal > 0
+              ? `${Math.max(0, calGoal - totals.calories).toLocaleString()} kcal remaining`
+              : 'Set a goal in Profile'}
           </Text>
         </View>
 
         <View style={styles.row}>
           <MacroCard
             label="Protein"
-            eaten={proteinEaten}
+            eaten={totals.proteinG}
             goal={proteinGoal}
             accent="#059669"
           />
-          <MacroCard label="Carbs" eaten={carbsEaten} goal={carbsGoal} accent="#d97706" />
-          <MacroCard label="Fat" eaten={fatEaten} goal={fatGoal} accent="#7c3aed" />
+          <MacroCard
+            label="Carbs"
+            eaten={totals.carbsG}
+            goal={carbsGoal}
+            accent="#d97706"
+          />
+          <MacroCard label="Fat" eaten={totals.fatG} goal={fatGoal} accent="#7c3aed" />
         </View>
 
-        <Text style={styles.sectionTitle}>Today&apos;s log</Text>
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>No entries yet.</Text>
-          <Text style={styles.emptyHint}>Tap the Nutrition tab to log a meal.</Text>
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle}>Today&apos;s log</Text>
+          <Pressable onPress={() => router.push('/(tabs)/nutrition')} hitSlop={8}>
+            <Text style={styles.linkText}>View all</Text>
+          </Pressable>
         </View>
+
+        {recent.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyText}>No entries yet.</Text>
+            <Text style={styles.emptyHint}>Tap the Nutrition tab to log a meal.</Text>
+          </View>
+        ) : (
+          <View style={styles.logs}>
+            {recent.map((log) => {
+              const m = macrosForLog(log);
+              return (
+                <View key={log.id} style={styles.logRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.logName} numberOfLines={1}>
+                      {log.food.name}
+                    </Text>
+                    <Text style={styles.logSub} numberOfLines={1}>
+                      {MEAL_LABEL[log.meal_type]} · {Number(log.servings)} ×{' '}
+                      {log.food.serving_description ??
+                        `${log.food.serving_size_g} g`}
+                    </Text>
+                  </View>
+                  <Text style={styles.logCal}>{Math.round(m.calories)} kcal</Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -126,7 +166,15 @@ const styles = StyleSheet.create({
   macroDot: { width: 8, height: 8, borderRadius: 4, marginBottom: 6 },
   macroLabel: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
   macroValue: { fontSize: 15, fontWeight: '700', marginTop: 2 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: 12, marginBottom: 4 },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  sectionTitle: { fontSize: 18, fontWeight: '700' },
+  linkText: { fontSize: 14, color: '#6b7280', fontWeight: '600' },
   emptyState: {
     backgroundColor: '#f9fafb',
     borderRadius: 16,
@@ -137,4 +185,22 @@ const styles = StyleSheet.create({
   },
   emptyText: { fontSize: 15, fontWeight: '600', color: '#374151' },
   emptyHint: { fontSize: 13, color: '#9ca3af', marginTop: 4 },
+  logs: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#f3f4f6',
+  },
+  logRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f3f4f6',
+    gap: 10,
+  },
+  logName: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  logSub: { fontSize: 12, color: '#6b7280', marginTop: 2 },
+  logCal: { fontSize: 14, fontWeight: '700', color: '#111827' },
 });

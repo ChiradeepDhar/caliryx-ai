@@ -53,6 +53,12 @@ function AuthGate() {
       <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      {/* Food-logging flow (search → log / custom) lives in a modal so it
+          feels like a sheet rather than a tab change. */}
+      <Stack.Screen
+        name="food"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }

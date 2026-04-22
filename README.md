@@ -27,7 +27,7 @@ App identifiers: `com.califyai.app` (iOS bundle + Android package), `califyai://
 
 ## Status
 
-Phase 1 (Foundation) and Phase 2a (Onboarding) are complete.
+Phase 1 (Foundation), Phase 2a (Onboarding), and Phase 2b.1 (Manual food logging) are complete.
 
 - Expo + expo-router + TypeScript scaffold
 - 5-tab navigation: **Home / Nutrition / Workouts / Progress / Profile**
@@ -36,11 +36,13 @@ Phase 1 (Foundation) and Phase 2a (Onboarding) are complete.
 - 3-state auth gate (signed-out → auth; signed-in & not onboarded → onboarding; onboarded → tabs)
 - Onboarding flow: welcome → basics (sex, DOB, height) → activity (weight, activity level) → goal (lose/maintain/gain) with live TDEE + macro preview
 - TDEE calculator (Mifflin-St Jeor) with g/kg macro targets anchored to bodyweight (not a naive percentage split)
-- Home dashboard wired to real profile goals; Profile tab shows goals/body/subscription/integrations sections
+- **Nutrition v1**: seeded USDA catalog (~30 common foods), trigram-indexed search, recent foods, custom food creation, meal-grouped daily log with per-meal + daily macro totals, long-press to delete. Modal flow: search → log or custom.
+- Home dashboard wired to real daily totals from food_logs
+- Profile tab shows goals/body/subscription/integrations sections
 - Account deletion (GDPR "right to erasure") — SECURITY DEFINER RPC + type-to-confirm modal
 - Initial migrations cover 11 tables with RLS: profiles, foods, food_logs, exercises, workouts, workout_sets, measurements, progress_photos, friendships, posts, post_likes
 
-Next up: Phase 2b (Nutrition) — barcode scanner, USDA / Open Food Facts search, food logging, daily macro totals.
+Next up: Phase 2b.2 (barcode scanner via `expo-camera` + Open Food Facts) and Phase 2b.3 (USDA FoodData Central remote search).
 
 ---
 
@@ -60,6 +62,7 @@ npm install
    - `supabase/migrations/0002_onboarding.sql` — onboarding tracking column
    - `supabase/migrations/0003_delete_account.sql` — secure account-deletion RPC
    - `supabase/migrations/0004_delete_account_fix.sql` — drops the RPC's direct `storage.objects` delete (forbidden by newer Supabase builds); storage cleanup now happens client-side via the Storage API before the RPC runs
+   - `supabase/migrations/0005_seed_foods.sql` — seeds ~30 common USDA foods and adds a `(source, source_id)` unique constraint for idempotent reseeding
 3. **Storage** → create the buckets in `supabase/storage.md` and apply the policies there.
 4. **Authentication → URL Configuration** → set Site URL to `califyai://auth/callback` and add `califyai://**` to the redirect allowlist. (Otherwise email confirmation links bounce to `localhost:3000`.)
 5. **Authentication → Providers** → enable Email (confirmations on) and Google. Paste your **Google Web client** ID + secret into the Google provider config.
@@ -113,6 +116,7 @@ app/
   (auth)/                  Sign-in / sign-up
   (onboarding)/            Welcome / basics / activity / goal
   (tabs)/                  Main app (5 tabs)
+  food/                    Modal flow — search / log / custom food
 components/
   pill-select.tsx          Shared pill-style selector (row/column)
   screen-placeholder.tsx   Reusable empty-state screen
@@ -122,8 +126,10 @@ lib/
   supabase.ts              Typed Supabase client w/ chunked SecureStore adapter
   auth.tsx                 AuthProvider + useAuth hook (email + Google)
   profile.ts               useProfile / useUpdateProfile / useDeleteAccount
+  foods.ts                 Food catalog + food_log hooks (search, recents, log, delete)
   query.tsx                React-Query provider
   fitness/tdee.ts          Mifflin-St Jeor BMR + TDEE + g/kg macro targets
+  nutrition/totals.ts      Pure macro aggregation helpers (per-meal + daily)
   stores/onboarding.ts     Zustand draft store for the onboarding flow
 types/
   database.ts              Hand-written DB types (replace with `supabase gen types` when schema stabilises)
