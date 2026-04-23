@@ -27,7 +27,7 @@ App identifiers: `com.califyai.app` (iOS bundle + Android package), `califyai://
 
 ## Status
 
-Phase 1 (Foundation), Phase 2a (Onboarding), Phase 2b.1 (Manual food logging), and Phase 2b.2 (Barcode scanner + Open Food Facts) are complete.
+Phase 1 (Foundation), Phase 2a (Onboarding), Phase 2b.1 (Manual food logging), Phase 2b.2 (Barcode scanner + Open Food Facts), and Phase 2b.3 (Indian food catalog) are complete.
 
 - Expo + expo-router + TypeScript scaffold
 - 5-tab navigation: **Home / Nutrition / Workouts / Progress / Profile**
@@ -38,12 +38,13 @@ Phase 1 (Foundation), Phase 2a (Onboarding), Phase 2b.1 (Manual food logging), a
 - TDEE calculator (Mifflin-St Jeor) with g/kg macro targets anchored to bodyweight (not a naive percentage split)
 - **Nutrition v1**: seeded USDA catalog (~30 common foods), trigram-indexed search, recent foods, custom food creation, meal-grouped daily log with per-meal + daily macro totals, long-press to delete. Modal flow: search → log or custom.
 - **Barcode scanner** (`expo-camera`): scan EAN/UPC → hit our catalog first, then fall back to Open Food Facts. New products are cached as `source='off'` so the next scan of the same barcode is instant. Unknown barcodes route to the custom-food form with the barcode pre-filled.
+- **Indian food catalog**: ~50 canonical Indian dishes seeded from IFCT-2017 values — dals, rotis, sabzi, biryani, South-Indian staples, chaat, sweets — with Indian-native serving sizes ("1 katori", "1 chapati"), not grams-of-nothing. `source='ifct'` for clean provenance.
 - Home dashboard wired to real daily totals from food_logs
 - Profile tab shows goals/body/subscription/integrations sections
 - Account deletion (GDPR "right to erasure") — SECURITY DEFINER RPC + type-to-confirm modal
 - Initial migrations cover 11 tables with RLS: profiles, foods, food_logs, exercises, workouts, workout_sets, measurements, progress_photos, friendships, posts, post_likes
 
-Next up: Phase 2b.3 (USDA FoodData Central remote search — extends the catalog beyond the ~30 seeded rows with ~300k verified US entries).
+Next up: Phase 2b.4 — **plate-photo AI**. Point the camera at a plate of food, a Gemini 2.0 Flash model identifies each dish and estimates grams, you confirm/adjust on a review screen, then one tap logs every item against the chosen meal. Called via a Supabase Edge Function so the API key never ships in the client; rate-limited to 3 free scans per 24h as the Pro-tier upsell gate.
 
 ---
 
@@ -64,6 +65,7 @@ npm install
    - `supabase/migrations/0003_delete_account.sql` — secure account-deletion RPC
    - `supabase/migrations/0004_delete_account_fix.sql` — drops the RPC's direct `storage.objects` delete (forbidden by newer Supabase builds); storage cleanup now happens client-side via the Storage API before the RPC runs
    - `supabase/migrations/0005_seed_foods.sql` — seeds ~30 common USDA foods and adds a `(source, source_id)` unique constraint for idempotent reseeding
+   - `supabase/migrations/0006_seed_indian_foods.sql` — widens `foods.source` CHECK to include `'ifct'` and seeds ~50 common Indian dishes from IFCT-2017 values
 3. **Storage** → create the buckets in `supabase/storage.md` and apply the policies there.
 4. **Authentication → URL Configuration** → set Site URL to `califyai://auth/callback` and add `califyai://**` to the redirect allowlist. (Otherwise email confirmation links bounce to `localhost:3000`.)
 5. **Authentication → Providers** → enable Email (confirmations on) and Google. Paste your **Google Web client** ID + secret into the Google provider config.
@@ -187,7 +189,10 @@ See [`SECURITY.md`](./SECURITY.md).
 ### Phase 2b — Nutrition
 - ✅ 2b.1 — Seeded USDA catalog, trigram search, recents, custom foods, meal-grouped log, daily + per-meal totals
 - ✅ 2b.2 — Barcode scanner (`expo-camera`) + Open Food Facts lookup with local cache
-- ⏳ 2b.3 — USDA FoodData Central remote search for longer-tail foods
+- ✅ 2b.3 — Indian food catalog (~50 IFCT-2017 dishes with Indian-native serving descriptions)
+- ⏳ 2b.4 — Plate-photo AI (Gemini 2.0 Flash via Supabase Edge Function; rate-limited as a Pro-tier upsell gate)
+- ⏳ 2b.5 — USDA FoodData Central remote search (deprioritised for Indian launch)
+- ⏳ Later — Voice logging ("I ate two rotis and dal"); same Edge Function pattern with audio model
 
 ### Phase 2c — Workouts
 - Seeded exercise library, live session UI, rest timer, set/rep/weight capture, PR tracking

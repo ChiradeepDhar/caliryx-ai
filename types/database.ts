@@ -26,7 +26,9 @@ export type ProfileRow = {
 
 export type FoodRow = {
   id: string;
-  source: 'custom' | 'usda' | 'off' | 'branded';
+  // 'ifct' added in migration 0006 (Indian Food Composition Tables seed).
+  // 'ai' will be added in migration 0007 when the plate-photo feature lands.
+  source: 'custom' | 'usda' | 'off' | 'branded' | 'ifct';
   source_id: string | null;
   name: string;
   brand: string | null;
