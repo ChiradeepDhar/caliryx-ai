@@ -28,6 +28,7 @@ import {
 } from '@tanstack/react-query';
 
 import { useAuth } from '@/lib/auth';
+import { fetchOffProduct, type OffLookupResult } from '@/lib/off';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/types/database';
 
@@ -47,6 +48,7 @@ export const foodKeys = {
   search: (userId: string | undefined, query: string) =>
     ['foods', 'search', userId, query] as const,
   recents: (userId: string | undefined) => ['foods', 'recents', userId] as const,
+  byBarcode: (barcode: string) => ['foods', 'barcode', barcode] as const,
   logsForDay: (userId: string | undefined, date: string) =>
     ['foodLogs', userId, date] as const,
 };
@@ -253,6 +255,97 @@ export function useLogFood() {
         queryKey: foodKeys.logsForDay(user?.id, row.log_date),
       });
       queryClient.invalidateQueries({ queryKey: foodKeys.recents(user?.id) });
+    },
+  });
+}
+
+// ---------- Hooks: barcode (Phase 2b.2) -------------------------------------
+
+/**
+ * Look up a food in our catalog by its UPC/EAN barcode.
+ *
+ * Returns the Food row if we already have it (seeded or previously scanned
+ * by any user — the RLS policy on `foods` lets any authenticated user read
+ * rows with source<>'custom'). Returns null if no match exists.
+ *
+ * Callers use this before hitting Open Food Facts — avoiding a network
+ * round-trip when we already know the product, and deduplicating entries
+ * across users who scan the same barcode.
+ */
+export async function findFoodByBarcode(barcode: string): Promise<Food | null> {
+  const { data, error } = await supabase
+    .from('foods')
+    .select('*')
+    .eq('barcode', barcode)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? null;
+}
+
+/**
+ * End-to-end barcode resolution: local cache → Open Food Facts → insert.
+ *
+ * The flow:
+ *   1. Check `foods.barcode = ?` in Supabase. If found, return immediately —
+ *      no network call to OFF, no duplicate row.
+ *   2. If not found, call Open Food Facts. Three outcomes:
+ *      - `ok`: insert a new row (source='off', is_verified=false,
+ *              created_by=auth.uid()) and return it.
+ *      - `not-found` / `insufficient-data`: bubble up to the caller; UI
+ *              routes to the custom-food form with whatever partial data
+ *              we have, so the user isn't starting from scratch.
+ *
+ * Why `source='off'` and not `'custom'`:
+ *   - 'off' rows are readable by any user (RLS: source<>'custom') so the
+ *     next person to scan the same barcode hits path (1) instantly.
+ *   - is_verified stays false so the UI can still flag these as
+ *     community-sourced vs. the curated USDA seed rows.
+ */
+export type BarcodeResolution =
+  | { kind: 'found'; food: Food; fromCache: boolean }
+  | { kind: 'not-found' }
+  | { kind: 'insufficient-data'; reason: string; barcode: string };
+
+export function useResolveBarcode() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (barcode: string): Promise<BarcodeResolution> => {
+      if (!user) throw new Error('Not signed in.');
+
+      // 1. Local cache
+      const cached = await findFoodByBarcode(barcode);
+      if (cached) return { kind: 'found', food: cached, fromCache: true };
+
+      // 2. Open Food Facts
+      const off: OffLookupResult = await fetchOffProduct(barcode);
+      if (off.kind === 'not-found') return { kind: 'not-found' };
+      if (off.kind === 'insufficient-data') {
+        return { kind: 'insufficient-data', reason: off.reason, barcode };
+      }
+
+      // 3. Insert into our catalog
+      const payload: FoodInsert = {
+        ...off.data,
+        source: 'off',
+        created_by: user.id,
+        is_verified: false,
+      };
+      const { data, error } = await supabase
+        .from('foods')
+        .insert(payload)
+        .select()
+        .single();
+      if (error) throw error;
+      return { kind: 'found', food: data, fromCache: false };
+    },
+    onSuccess: (res) => {
+      if (res.kind === 'found') {
+        queryClient.setQueryData(foodKeys.byBarcode(res.food.barcode ?? ''), res.food);
+        // The new row could match current search queries; invalidate broadly.
+        queryClient.invalidateQueries({ queryKey: foodKeys.all });
+      }
     },
   });
 }

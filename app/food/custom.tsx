@@ -28,10 +28,17 @@ import { MEAL_LABEL, MEAL_ORDER } from '@/lib/nutrition/totals';
  * can be logged without ceremony.
  */
 export default function CustomFoodScreen() {
-  const { meal: mealParam } = useLocalSearchParams<{ meal?: MealType }>();
+  const { meal: mealParam, barcode: barcodeParam } = useLocalSearchParams<{
+    meal?: MealType;
+    barcode?: string;
+  }>();
   const meal: MealType = MEAL_ORDER.includes(mealParam as MealType)
     ? (mealParam as MealType)
     : 'breakfast';
+  // Passed in when the user arrives here via a failed barcode scan — we
+  // persist it on the new food so the next scan of the same product hits
+  // the local cache path in useResolveBarcode (no OFF round-trip).
+  const barcode = typeof barcodeParam === 'string' ? barcodeParam : null;
 
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
@@ -65,6 +72,7 @@ export default function CustomFoodScreen() {
     return {
       name: name.trim(),
       brand: brand.trim() || null,
+      barcode,
       serving_description: servingDesc.trim() || null,
       serving_size_g: servingGNum,
       calories: caloriesNum,
@@ -72,7 +80,7 @@ export default function CustomFoodScreen() {
       carbs_g: carbsNum,
       fat_g: fatNum,
     };
-  }, [name, brand, servingDesc, servingG, calories, protein, carbs, fat]);
+  }, [name, brand, barcode, servingDesc, servingG, calories, protein, carbs, fat]);
 
   const busy = createFood.isPending || logFood.isPending;
 
@@ -104,6 +112,17 @@ export default function CustomFoodScreen() {
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled">
+        {barcode ? (
+          <View style={styles.barcodeBanner}>
+            <Text style={styles.barcodeLabel}>Scanned barcode</Text>
+            <Text style={styles.barcodeValue}>{barcode}</Text>
+            <Text style={styles.barcodeHint}>
+              This product wasn&apos;t in Open Food Facts. Fill in the details
+              and we&apos;ll remember it for next time.
+            </Text>
+          </View>
+        ) : null}
+
         <Field label="Name" required>
           <TextInput
             value={name}
@@ -268,6 +287,29 @@ const styles = StyleSheet.create({
   },
   macroGrid: { flexDirection: 'row', gap: 10 },
   note: { fontSize: 12, color: '#9ca3af', marginTop: 10 },
+  barcodeBanner: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#f3f4f6',
+  },
+  barcodeLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#6b7280',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  barcodeValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  barcodeHint: { fontSize: 12, color: '#6b7280', marginTop: 6 },
   footer: {
     padding: 16,
     paddingBottom: 24,

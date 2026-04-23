@@ -59,6 +59,10 @@ export default function FoodSearchScreen() {
     router.push({ pathname: '/food/custom', params: { meal } });
   };
 
+  const onScan = () => {
+    router.push({ pathname: '/food/scan', params: { meal } });
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.headerRow}>
@@ -97,6 +101,9 @@ export default function FoodSearchScreen() {
           autoCapitalize="none"
           returnKeyType="search"
         />
+        <Pressable onPress={onScan} style={styles.scanBtn} hitSlop={6}>
+          <Text style={styles.scanBtnText}>⟋  Scan barcode</Text>
+        </Pressable>
       </View>
 
       <Text style={styles.sectionLabel}>{headerLabel}</Text>
@@ -184,7 +191,7 @@ const styles = StyleSheet.create({
   mealPillActive: { backgroundColor: '#111827' },
   mealPillText: { fontSize: 13, fontWeight: '600', color: '#4b5563' },
   mealPillTextActive: { color: '#fff' },
-  searchWrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+  searchWrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, gap: 8 },
   searchInput: {
     backgroundColor: '#f3f4f6',
     borderRadius: 12,
@@ -193,6 +200,13 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#111827',
   },
+  scanBtn: {
+    backgroundColor: '#111827',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  scanBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   sectionLabel: {
     fontSize: 12,
     fontWeight: '600',

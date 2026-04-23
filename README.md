@@ -27,7 +27,7 @@ App identifiers: `com.califyai.app` (iOS bundle + Android package), `califyai://
 
 ## Status
 
-Phase 1 (Foundation), Phase 2a (Onboarding), and Phase 2b.1 (Manual food logging) are complete.
+Phase 1 (Foundation), Phase 2a (Onboarding), Phase 2b.1 (Manual food logging), and Phase 2b.2 (Barcode scanner + Open Food Facts) are complete.
 
 - Expo + expo-router + TypeScript scaffold
 - 5-tab navigation: **Home / Nutrition / Workouts / Progress / Profile**
@@ -37,12 +37,13 @@ Phase 1 (Foundation), Phase 2a (Onboarding), and Phase 2b.1 (Manual food logging
 - Onboarding flow: welcome → basics (sex, DOB, height) → activity (weight, activity level) → goal (lose/maintain/gain) with live TDEE + macro preview
 - TDEE calculator (Mifflin-St Jeor) with g/kg macro targets anchored to bodyweight (not a naive percentage split)
 - **Nutrition v1**: seeded USDA catalog (~30 common foods), trigram-indexed search, recent foods, custom food creation, meal-grouped daily log with per-meal + daily macro totals, long-press to delete. Modal flow: search → log or custom.
+- **Barcode scanner** (`expo-camera`): scan EAN/UPC → hit our catalog first, then fall back to Open Food Facts. New products are cached as `source='off'` so the next scan of the same barcode is instant. Unknown barcodes route to the custom-food form with the barcode pre-filled.
 - Home dashboard wired to real daily totals from food_logs
 - Profile tab shows goals/body/subscription/integrations sections
 - Account deletion (GDPR "right to erasure") — SECURITY DEFINER RPC + type-to-confirm modal
 - Initial migrations cover 11 tables with RLS: profiles, foods, food_logs, exercises, workouts, workout_sets, measurements, progress_photos, friendships, posts, post_likes
 
-Next up: Phase 2b.2 (barcode scanner via `expo-camera` + Open Food Facts) and Phase 2b.3 (USDA FoodData Central remote search).
+Next up: Phase 2b.3 (USDA FoodData Central remote search — extends the catalog beyond the ~30 seeded rows with ~300k verified US entries).
 
 ---
 
@@ -116,7 +117,7 @@ app/
   (auth)/                  Sign-in / sign-up
   (onboarding)/            Welcome / basics / activity / goal
   (tabs)/                  Main app (5 tabs)
-  food/                    Modal flow — search / log / custom food
+  food/                    Modal flow — search / log / custom / scan (barcode)
 components/
   pill-select.tsx          Shared pill-style selector (row/column)
   screen-placeholder.tsx   Reusable empty-state screen
@@ -126,7 +127,8 @@ lib/
   supabase.ts              Typed Supabase client w/ chunked SecureStore adapter
   auth.tsx                 AuthProvider + useAuth hook (email + Google)
   profile.ts               useProfile / useUpdateProfile / useDeleteAccount
-  foods.ts                 Food catalog + food_log hooks (search, recents, log, delete)
+  foods.ts                 Food catalog + food_log hooks (search, recents, log, delete, barcode)
+  off.ts                   Open Food Facts client + product normalisation
   query.tsx                React-Query provider
   fitness/tdee.ts          Mifflin-St Jeor BMR + TDEE + g/kg macro targets
   nutrition/totals.ts      Pure macro aggregation helpers (per-meal + daily)
@@ -182,10 +184,10 @@ See [`SECURITY.md`](./SECURITY.md).
 
 ## Roadmap
 
-### Phase 2b — Nutrition (next)
-- Barcode scanner (`expo-camera`), Open Food Facts lookup, USDA FoodData Central search, manual entry
-- Meal-type logging, daily macro totals on Home dashboard
-- Recent foods + favourites
+### Phase 2b — Nutrition
+- ✅ 2b.1 — Seeded USDA catalog, trigram search, recents, custom foods, meal-grouped log, daily + per-meal totals
+- ✅ 2b.2 — Barcode scanner (`expo-camera`) + Open Food Facts lookup with local cache
+- ⏳ 2b.3 — USDA FoodData Central remote search for longer-tail foods
 
 ### Phase 2c — Workouts
 - Seeded exercise library, live session UI, rest timer, set/rep/weight capture, PR tracking

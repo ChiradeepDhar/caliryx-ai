@@ -12,6 +12,7 @@ export default function FoodLayout() {
       <Stack.Screen name="search" />
       <Stack.Screen name="log" />
       <Stack.Screen name="custom" />
+      <Stack.Screen name="scan" options={{ animation: 'fade' }} />
     </Stack>
   );
 }
