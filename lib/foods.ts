@@ -30,13 +30,44 @@ import {
 import { useAuth } from '@/lib/auth';
 import { fetchOffProduct, type OffLookupResult } from '@/lib/off';
 import { supabase } from '@/lib/supabase';
-import type { Database } from '@/types/database';
+import type { Database, DietPreference, DietTag } from '@/types/database';
 
 export type Food = Database['public']['Tables']['foods']['Row'];
 export type FoodInsert = Database['public']['Tables']['foods']['Insert'];
 export type FoodLog = Database['public']['Tables']['food_logs']['Row'];
 export type FoodLogInsert = Database['public']['Tables']['food_logs']['Insert'];
 export type MealType = FoodLog['meal_type'];
+
+/**
+ * Translate the user's `diet_preference` (profiles.diet_preference, set in
+ * onboarding) into the list of `foods.diet_tag` values they're allowed to
+ * see by default. Returning `null` means "no filter" — used for non_veg
+ * users, and for users who haven't answered the Q&A yet (we fail open, so
+ * no one is ever stuck with an empty catalog).
+ *
+ * Unclassified rows (diet_tag IS NULL) are currently only custom-food
+ * uploads and OFF-scanned products — callers MUST include them when a
+ * filter is active, otherwise a veg user who logged their own custom food
+ * stops seeing it in search. The caller handles the `OR diet_tag IS NULL`
+ * clause; this helper only returns the allow-list.
+ */
+export function dietTagsForPreference(
+  pref: DietPreference | null | undefined,
+): readonly DietTag[] | null {
+  switch (pref) {
+    case 'veg':
+      return ['veg'] as const;
+    case 'eggetarian':
+      return ['veg', 'egg'] as const;
+    case 'pescetarian':
+      return ['veg', 'egg', 'fish'] as const;
+    case 'non_veg':
+    case null:
+    case undefined:
+    default:
+      return null;
+  }
+}
 
 /** A food_log row joined with the food it references. */
 export type FoodLogWithFood = FoodLog & { food: Food };
@@ -45,8 +76,10 @@ export type FoodLogWithFood = FoodLog & { food: Food };
 
 export const foodKeys = {
   all: ['foods'] as const,
-  search: (userId: string | undefined, query: string) =>
-    ['foods', 'search', userId, query] as const,
+  // `diet` is part of the cache key so switching diet_preference in Profile
+  // doesn't return stale results from a previous filter.
+  search: (userId: string | undefined, query: string, diet: string) =>
+    ['foods', 'search', userId, query, diet] as const,
   recents: (userId: string | undefined) => ['foods', 'recents', userId] as const,
   byBarcode: (barcode: string) => ['foods', 'barcode', barcode] as const,
   logsForDay: (userId: string | undefined, date: string) =>
@@ -86,26 +119,52 @@ function escapeIlike(s: string): string {
  * Empty query returns an empty list rather than the whole catalog — the UI
  * then shows recents instead.
  */
-export function useFoodSearch(query: string) {
+/**
+ * Search the public food catalog by name.
+ *
+ * @param query          User's search query. Empty → disabled (UI shows recents).
+ * @param dietFilter     Optional allow-list of diet_tag values. Pass the
+ *                       result of `dietTagsForPreference(profile.diet_preference)`
+ *                       to default-filter for the user's diet, or `null` to
+ *                       disable the filter (non_veg users, or "show all"
+ *                       toggle). Rows with diet_tag IS NULL (custom foods,
+ *                       OFF scans) are always included so the user never
+ *                       loses sight of their own entries.
+ */
+export function useFoodSearch(
+  query: string,
+  dietFilter: readonly DietTag[] | null = null,
+) {
   const { user } = useAuth();
   const trimmed = query.trim();
+  // Stable cache-key fragment for the filter — sorted so ['veg','egg'] and
+  // ['egg','veg'] share the same cache entry.
+  const dietKey = dietFilter ? [...dietFilter].sort().join(',') : 'all';
   return useQuery<Food[]>({
-    queryKey: foodKeys.search(user?.id, trimmed.toLowerCase()),
+    queryKey: foodKeys.search(user?.id, trimmed.toLowerCase(), dietKey),
     // Avoid flashing "no results" while the next keystroke's query is in flight.
     placeholderData: keepPreviousData,
     enabled: trimmed.length > 0,
     queryFn: async () => {
       const pattern = `%${escapeIlike(trimmed)}%`;
-      const { data, error } = await supabase
+      let q = supabase
         .from('foods')
         .select('*')
-        // RLS already filters to (verified OR own OR non-custom); ordering
-        // verified-first means seeded USDA rows beat a stray unverified
-        // custom one on the same name.
-        .ilike('name', pattern)
+        // Match on either the canonical name OR the regional-language
+        // aliases (added in migration 0007) so a user typing "bhindi" hits
+        // a row whose english name is "Okra" and vice versa.
+        .or(`name.ilike.${pattern},aliases.ilike.${pattern}`)
         .order('is_verified', { ascending: false })
         .order('name', { ascending: true })
         .limit(50);
+      // Apply diet filter if set. PostgREST treats `.in` as inclusive and
+      // we additionally want to keep rows whose diet_tag is NULL (custom
+      // uploads and OFF scans that predate 0007). The `or()` handles both.
+      if (dietFilter && dietFilter.length > 0) {
+        const tagList = dietFilter.map((t) => `"${t}"`).join(',');
+        q = q.or(`diet_tag.in.(${tagList}),diet_tag.is.null`);
+      }
+      const { data, error } = await q;
       if (error) throw error;
       return data ?? [];
     },

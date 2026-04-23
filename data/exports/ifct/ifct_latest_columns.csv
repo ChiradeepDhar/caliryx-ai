@@ -1,0 +1,422 @@
+﻿column_order,export_column,source_code,base_code,display_name,raw_header,unit,representation_type,representation_factor,is_variability_column,notes
+1,code,code,code,Food Code,Food Code; code,,string,0,False,
+2,food_name,name,name,Food Name,Food Name; name,,string,0,False,
+3,scientific_name,scie,scie,Scientific Name,Scientific Name; scie,,string,0,False,
+4,local_names,lang,lang,Local Name,Local Name; lang,,string,0,False,
+5,food_group,grup,grup,Food Group,Food Group; grup,,string,0,False,
+6,region_count,regn,regn,No. of Regions,No. of Regions; regn,,integer,1,False,
+7,diet_tags,tags,tags,Tags,Tags; tags,,string,0,False,
+8,enerc,enerc,enerc,Energy,Energy; enerc,kJ,energy,1,False,
+9,enerc_sd,enerc_e,enerc,Energy,Energy; enerc_e,kJ,energy,1,True,Inferred standard deviation column from IFCT package *_e fields.
+10,water,water,water,Moisture,Moisture; water,g,mass,1,False,
+11,water_sd,water_e,water,Moisture,Moisture; water_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+12,ash,ash,ash,Ash,Ash; ash,mg,mass,1000,False,
+13,ash_sd,ash_e,ash,Ash,Ash; ash_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+14,vit,vit,vit,Vitamins,Vitamins; vit,mg,mass,1000,False,
+15,vit_sd,vit_e,vit,Vitamins,Vitamins; vit_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+16,fatce,fatce,fatce,Total Fat,Total Fat; fatce,g,mass,1,False,
+17,fatce_sd,fatce_e,fatce,Total Fat,Total Fat; fatce_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+18,cholc,cholc,cholc,Cholesterol,Cholesterol; cholc,mg,mass,1000,False,
+19,cholc_sd,cholc_e,cholc,Cholesterol,Cholesterol; cholc_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+20,fibtg,fibtg,fibtg,Dietary Fiber,Dietary Fiber; fibtg,g,mass,1,False,
+21,fibtg_sd,fibtg_e,fibtg,Dietary Fiber,Dietary Fiber; fibtg_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+22,choavldf,choavldf,choavldf,Carbohydrate,Carbohydrate; choavldf,g,mass,1,False,
+23,choavldf_sd,choavldf_e,choavldf,Carbohydrate,Carbohydrate; choavldf_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+24,protcnt,protcnt,protcnt,Protein,Protein; protcnt,g,mass,1,False,
+25,protcnt_sd,protcnt_e,protcnt,Protein,Protein; protcnt_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+26,amiac,amiac,amiac,Amino acids,Essential Amino acids; amiac,g,mass,1,False,
+27,amiac_sd,amiac_e,amiac,Amino acids,Essential Amino acids; amiac_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+28,cartoid,cartoid,cartoid,Carotenoids,Carotenoids; cartoid,mg,mass,1000,False,
+29,cartoid_sd,cartoid_e,cartoid,Carotenoids,Carotenoids; cartoid_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+30,polyph,polyph,polyph,Polyphenols,Polyphenols; polyph,mg,mass,1000,False,
+31,polyph_sd,polyph_e,polyph,Polyphenols,Polyphenols; polyph_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+32,phystr,phystr,phystr,Phytosterols,Phytosterols; phystr,mg,mass,1000,False,
+33,phystr_sd,phystr_e,phystr,Phytosterols,Phytosterols; phystr_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+34,tocph,tocph,tocph,Tocopherols,Tocopherols; tocph,ug,mass,1000000,False,
+35,tocph_sd,tocph_e,tocph,Tocopherols,Tocopherols; tocph_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+36,toctr,toctr,toctr,Tocotrienols,Tocotrienols; toctr,ug,mass,1000000,False,
+37,toctr_sd,toctr_e,toctr,Tocotrienols,Tocotrienols; toctr_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+38,orgac,orgac,orgac,Organic acids,Organic acids; orgac,mg,mass,1000,False,
+39,orgac_sd,orgac_e,orgac,Organic acids,Organic acids; orgac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+40,phytac,phytac,phytac,Phytate,Phytate; phytac,mg,mass,1000,False,
+41,phytac_sd,phytac_e,phytac,Phytate,Phytate; phytac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+42,sapon,sapon,sapon,Saponins,Saponins; sapon,g,mass,1,False,
+43,sapon_sd,sapon_e,sapon,Saponins,Saponins; sapon_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+44,mnrleq,mnrleq,mnrleq,Essential Quantity Minerals,Essential Quantity Minerals; mnrleq,mg,mass,1000,False,
+45,mnrleq_sd,mnrleq_e,mnrleq,Essential Quantity Minerals,Essential Quantity Minerals; mnrleq_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+46,mnrlet,mnrlet,mnrlet,Essential Trace Minerals,Essential Trace Minerals; mnrlet,mg,mass,1000,False,
+47,mnrlet_sd,mnrlet_e,mnrlet,Essential Trace Minerals,Essential Trace Minerals; mnrlet_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+48,mnrlpet,mnrlpet,mnrlpet,Possibly essential Trace Minerals,Possibly essential Trace Minerals; mnrlpet,ug,mass,1000000,False,
+49,mnrlpet_sd,mnrlpet_e,mnrlpet,Possibly essential Trace Minerals,Possibly essential Trace Minerals; mnrlpet_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+50,mnrlnet,mnrlnet,mnrlnet,Non-essential Trace Minerals,Non-essential Trace Minerals; mnrlnet,ug,mass,1000000,False,
+51,mnrlnet_sd,mnrlnet_e,mnrlnet,Non-essential Trace Minerals,Non-essential Trace Minerals; mnrlnet_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+52,mnrltx,mnrltx,mnrltx,Toxic Minerals,Toxic Minerals; mnrltx,ng,mass,1000000000,False,
+53,mnrltx_sd,mnrltx_e,mnrltx,Toxic Minerals,Toxic Minerals; mnrltx_e,ng,mass,1000000000,True,Inferred standard deviation column from IFCT package *_e fields.
+54,vita,vita,vita,Vitamin A,Vitamin A; vita,ug,mass,1000000,False,
+55,vita_sd,vita_e,vita,Vitamin A,Vitamin A; vita_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+56,vitb,vitb,vitb,Vitamin B,Vitamin B; vitb,mg,mass,1000,False,
+57,vitb_sd,vitb_e,vitb,Vitamin B,Vitamin B; vitb_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+58,vitc,vitc,vitc,Ascorbic acids (C),Ascorbic acids (C); vitc,mg,mass,1000,False,
+59,vitc_sd,vitc_e,vitc,Ascorbic acids (C),Ascorbic acids (C); vitc_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+60,vitd,vitd,vitd,Vitamin D,Vitamin D; vitd,ug,mass,1000000,False,
+61,vitd_sd,vitd_e,vitd,Vitamin D,Vitamin D; vitd_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+62,vite,vite,vite,α-Tocopherol equivalent (E),α-Tocopherol equivalent (E); vite,ug,mass,1000000,False,
+63,vite_sd,vite_e,vite,α-Tocopherol equivalent (E),α-Tocopherol equivalent (E); vite_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+64,vitk,vitk,vitk,Vitamin K,Vitamin K; vitk,ug,mass,1000000,False,
+65,vitk_sd,vitk_e,vitk,Vitamin K,Vitamin K; vitk_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+66,fasat,fasat,fasat,Saturated Fatty acids,Saturated Fatty acids; fasat,g,mass,1,False,
+67,fasat_sd,fasat_e,fasat,Saturated Fatty acids,Saturated Fatty acids; fasat_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+68,fauns,fauns,fauns,Unsaturated Fatty acids,Unsaturated Fatty acids; fauns,g,mass,1,False,
+69,fauns_sd,fauns_e,fauns,Unsaturated Fatty acids,Unsaturated Fatty acids; fauns_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+70,faess,faess,faess,Essential Fatty acids,Essential Fatty acids; faess,g,mass,1,False,
+71,faess_sd,faess_e,faess,Essential Fatty acids,Essential Fatty acids; faess_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+72,facis,facis,facis,Cis Fatty acids,Cis Fatty acids; facis,g,mass,1,False,
+73,facis_sd,facis_e,facis,Cis Fatty acids,Cis Fatty acids; facis_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+74,fatrn,fatrn,fatrn,Trans Fatty acids,Trans Fatty acids; fatrn,g,mass,1,False,
+75,fatrn_sd,fatrn_e,fatrn,Trans Fatty acids,Trans Fatty acids; fatrn_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+76,fams,fams,fams,Monounsaturated Fatty acids,Monounsaturated Fatty acids; fams,g,mass,1,False,
+77,fams_sd,fams_e,fams,Monounsaturated Fatty acids,Monounsaturated Fatty acids; fams_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+78,fapu,fapu,fapu,Polyunsaturated Fatty acids,Polyunsaturated Fatty acids; fapu,g,mass,1,False,
+79,fapu_sd,fapu_e,fapu,Polyunsaturated Fatty acids,Polyunsaturated Fatty acids; fapu_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+80,facn3,facn3,facn3,Cis ω-3 Fatty acids,Cis ω-3 Fatty acids; facn3,mg,mass,1000,False,
+81,facn3_sd,facn3_e,facn3,Cis ω-3 Fatty acids,Cis ω-3 Fatty acids; facn3_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+82,facn6,facn6,facn6,Cis ω-6 Fatty acids,Cis ω-6 Fatty acids; facn6,g,mass,1,False,
+83,facn6_sd,facn6_e,facn6,Cis ω-6 Fatty acids,Cis ω-6 Fatty acids; facn6_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+84,facn9,facn9,facn9,Cis ω-9 Fatty acids,Cis ω-9 Fatty acids; facn9,g,mass,1,False,
+85,facn9_sd,facn9_e,facn9,Cis ω-9 Fatty acids,Cis ω-9 Fatty acids; facn9_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+86,facn5,facn5,facn5,Cis ω-5 Fatty acids,Cis ω-5 Fatty acids; facn5,mg,mass,1000,False,
+87,facn5_sd,facn5_e,facn5,Cis ω-5 Fatty acids,Cis ω-5 Fatty acids; facn5_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+88,facn7,facn7,facn7,Cis ω-7 Fatty acids,Cis ω-7 Fatty acids; facn7,mg,mass,1000,False,
+89,facn7_sd,facn7_e,facn7,Cis ω-7 Fatty acids,Cis ω-7 Fatty acids; facn7_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+90,fibins,fibins,fibins,Insoluble Dietary Fiber,Insoluble Dietary Fiber; fibins,g,mass,1,False,
+91,fibins_sd,fibins_e,fibins,Insoluble Dietary Fiber,Insoluble Dietary Fiber; fibins_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+92,fibsol,fibsol,fibsol,Soluble Dietary Fiber,Soluble Dietary Fiber; fibsol,g,mass,1,False,
+93,fibsol_sd,fibsol_e,fibsol,Soluble Dietary Fiber,Soluble Dietary Fiber; fibsol_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+94,cho,cho,cho,Available CHO,Available CHO; cho,g,mass,1,False,
+95,cho_sd,cho_e,cho,Available CHO,Available CHO; cho_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+96,starch,starch,starch,Starch,Starch; starch,g,mass,1,False,
+97,starch_sd,starch_e,starch,Starch,Starch; starch_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+98,olsac,olsac,olsac,Oligosaccharides,Oligosaccharides; olsac,mg,mass,1000,False,
+99,olsac_sd,olsac_e,olsac,Oligosaccharides,Oligosaccharides; olsac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+100,fsugar,fsugar,fsugar,Free Sugars,Free Sugars; fsugar,g,mass,1,False,
+101,fsugar_sd,fsugar_e,fsugar,Free Sugars,Free Sugars; fsugar_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+102,amiace,amiace,amiace,Essential Amino acids,Essential Amino acids; amiace,g,mass,1,False,
+103,amiace_sd,amiace_e,amiace,Essential Amino acids,Essential Amino acids; amiace_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+104,amiacce,amiacce,amiacce,Conditionally essential Amino acids,Conditionally essential Amino acids; amiacce,g,mass,1,False,
+105,amiacce_sd,amiacce_e,amiacce,Conditionally essential Amino acids,Conditionally essential Amino acids; amiacce_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+106,amiacne,amiacne,amiacne,Non-essential Amino acids,Non-essential Amino acids; amiacne,g,mass,1,False,
+107,amiacne_sd,amiacne_e,amiacne,Non-essential Amino acids,Non-essential Amino acids; amiacne_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+108,retol,retol,retol,Retinol,Retinol; retol,ug,mass,1000000,False,
+109,retol_sd,retol_e,retol,Retinol,Retinol; retol_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+110,thia,thia,thia,Thiamine (B1),Thiamine (B1); thia,ug,mass,1000000,False,
+111,thia_sd,thia_e,thia,Thiamine (B1),Thiamine (B1); thia_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+112,ribf,ribf,ribf,Riboflavin (B2),Riboflavin (B2); ribf,ug,mass,1000000,False,
+113,ribf_sd,ribf_e,ribf,Riboflavin (B2),Riboflavin (B2); ribf_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+114,nia,nia,nia,Niacin (B3),Niacin (B3); nia,mg,mass,1000,False,
+115,nia_sd,nia_e,nia,Niacin (B3),Niacin (B3); nia_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+116,pantac,pantac,pantac,Pantothenic acid (B5),Pantothenic acid (B5); pantac,ug,mass,1000000,False,
+117,pantac_sd,pantac_e,pantac,Pantothenic acid (B5),Pantothenic acid (B5); pantac_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+118,vitb6c,vitb6c,vitb6c,Total B6,Total B6; vitb6c,mg,mass,1000,False,
+119,vitb6c_sd,vitb6c_e,vitb6c,Total B6,Total B6; vitb6c_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+120,biot,biot,biot,Biotin (B7),Biotin (B7); biot,ug,mass,1000000,False,
+121,biot_sd,biot_e,biot,Biotin (B7),Biotin (B7); biot_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+122,folsum,folsum,folsum,Folates (B9),Folates (B9); folsum,ug,mass,1000000,False,
+123,folsum_sd,folsum_e,folsum,Folates (B9),Folates (B9); folsum_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+124,ergcal,ergcal,ergcal,Ergocalciferol (D2),Ergocalciferol (D2); ergcal,ug,mass,1000000,False,
+125,ergcal_sd,ergcal_e,ergcal,Ergocalciferol (D2),Ergocalciferol (D2); ergcal_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+126,chocal,chocal,chocal,Cholecalciferol (D3),Cholecalciferol (D3); chocal,ng,mass,1000000000,False,
+127,chocal_sd,chocal_e,chocal,Cholecalciferol (D3),Cholecalciferol (D3); chocal_e,ng,mass,1000000000,True,Inferred standard deviation column from IFCT package *_e fields.
+128,doh25,doh25,doh25,25-OH-D3,25-OH-D3; doh25,ng,mass,1000000000,False,
+129,doh25_sd,doh25_e,doh25,25-OH-D3,25-OH-D3; doh25_e,ng,mass,1000000000,True,Inferred standard deviation column from IFCT package *_e fields.
+130,tocpha,tocpha,tocpha,α-Tocopherol,α-Tocopherol; tocpha,ug,mass,1000000,False,
+131,tocpha_sd,tocpha_e,tocpha,α-Tocopherol,α-Tocopherol; tocpha_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+132,tocphb,tocphb,tocphb,β-Tocopherol,β-Tocopherol; tocphb,ug,mass,1000000,False,
+133,tocphb_sd,tocphb_e,tocphb,β-Tocopherol,β-Tocopherol; tocphb_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+134,tocphg,tocphg,tocphg,γ-Tocopherol,γ-Tocopherol; tocphg,ug,mass,1000000,False,
+135,tocphg_sd,tocphg_e,tocphg,γ-Tocopherol,γ-Tocopherol; tocphg_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+136,tocphd,tocphd,tocphd,δ-Tocopherol,δ-Tocopherol; tocphd,ug,mass,1000000,False,
+137,tocphd_sd,tocphd_e,tocphd,δ-Tocopherol,δ-Tocopherol; tocphd_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+138,toctra,toctra,toctra,α-Tocotrienol,α-Tocotrienol; toctra,ug,mass,1000000,False,
+139,toctra_sd,toctra_e,toctra,α-Tocotrienol,α-Tocotrienol; toctra_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+140,toctrb,toctrb,toctrb,β-Tocotrienol,β-Tocotrienol; toctrb,ug,mass,1000000,False,
+141,toctrb_sd,toctrb_e,toctrb,β-Tocotrienol,β-Tocotrienol; toctrb_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+142,toctrg,toctrg,toctrg,γ-Tocotrienol,γ-Tocotrienol; toctrg,ug,mass,1000000,False,
+143,toctrg_sd,toctrg_e,toctrg,γ-Tocotrienol,γ-Tocotrienol; toctrg_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+144,toctrd,toctrd,toctrd,δ-Tocotrienol,δ-Tocotrienol; toctrd,ug,mass,1000000,False,
+145,toctrd_sd,toctrd_e,toctrd,δ-Tocotrienol,δ-Tocotrienol; toctrd_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+146,vitk1,vitk1,vitk1,Phylloquinones (K1),Phylloquinones (K1); vitk1,ug,mass,1000000,False,
+147,vitk1_sd,vitk1_e,vitk1,Phylloquinones (K1),Phylloquinones (K1); vitk1_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+148,vitk2,vitk2,vitk2,Menaquinones (K2),Menaquinones (K2); vitk2,ug,mass,1000000,False,
+149,vitk2_sd,vitk2_e,vitk2,Menaquinones (K2),Menaquinones (K2); vitk2_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+150,lutn,lutn,lutn,Lutein,Lutein; lutn,ug,mass,1000000,False,
+151,lutn_sd,lutn_e,lutn,Lutein,Lutein; lutn_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+152,zea,zea,zea,Zeaxanthin,Zeaxanthin; zea,ug,mass,1000000,False,
+153,zea_sd,zea_e,zea,Zeaxanthin,Zeaxanthin; zea_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+154,lycpn,lycpn,lycpn,Lycopene,Lycopene; lycpn,ug,mass,1000000,False,
+155,lycpn_sd,lycpn_e,lycpn,Lycopene,Lycopene; lycpn_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+156,crypxb,crypxb,crypxb,β-Cryptoxanthin,β-Cryptoxanthin; crypxb,ug,mass,1000000,False,
+157,crypxb_sd,crypxb_e,crypxb,β-Cryptoxanthin,β-Cryptoxanthin; crypxb_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+158,cartg,cartg,cartg,γ-Carotene,γ-Carotene; cartg,ug,mass,1000000,False,
+159,cartg_sd,cartg_e,cartg,γ-Carotene,γ-Carotene; cartg_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+160,carta,carta,carta,α-Carotene,α-Carotene; carta,ug,mass,1000000,False,
+161,carta_sd,carta_e,carta,α-Carotene,α-Carotene; carta_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+162,cartb,cartb,cartb,β-Carotene,β-Carotene; cartb,ug,mass,1000000,False,
+163,cartb_sd,cartb_e,cartb,β-Carotene,β-Carotene; cartb_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+164,al,al,al,Aluminium (Al),Aluminium (Al); al,ug,mass,1000000,False,
+165,al_sd,al_e,al,Aluminium (Al),Aluminium (Al); al_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+166,as,as,as,Arsenic (As),Arsenic (As); as,ug,mass,1000000,False,
+167,as_sd,as_e,as,Arsenic (As),Arsenic (As); as_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+168,cd,cd,cd,Cadmium (Cd),Cadmium (Cd); cd,ug,mass,1000000,False,
+169,cd_sd,cd_e,cd,Cadmium (Cd),Cadmium (Cd); cd_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+170,ca,ca,ca,Calcium (Ca),Calcium (Ca); ca,mg,mass,1000,False,
+171,ca_sd,ca_e,ca,Calcium (Ca),Calcium (Ca); ca_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+172,cr,cr,cr,Chromium (Cr),Chromium (Cr); cr,ug,mass,1000000,False,
+173,cr_sd,cr_e,cr,Chromium (Cr),Chromium (Cr); cr_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+174,co,co,co,Cobalt (Co),Cobalt (Co); co,ug,mass,1000000,False,
+175,co_sd,co_e,co,Cobalt (Co),Cobalt (Co); co_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+176,cu,cu,cu,Copper (Cu),Copper (Cu); cu,ug,mass,1000000,False,
+177,cu_sd,cu_e,cu,Copper (Cu),Copper (Cu); cu_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+178,fe,fe,fe,Iron (Fe),Iron (Fe); fe,mg,mass,1000,False,
+179,fe_sd,fe_e,fe,Iron (Fe),Iron (Fe); fe_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+180,pb,pb,pb,Lead (Pb),Lead (Pb); pb,ug,mass,1000000,False,
+181,pb_sd,pb_e,pb,Lead (Pb),Lead (Pb); pb_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+182,li,li,li,Lithium (Li),Lithium (Li); li,ug,mass,1000000,False,
+183,li_sd,li_e,li,Lithium (Li),Lithium (Li); li_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+184,mg,mg,mg,Magnesium (Mg),Magnesium (Mg); mg,mg,mass,1000,False,
+185,mg_sd,mg_e,mg,Magnesium (Mg),Magnesium (Mg); mg_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+186,mn,mn,mn,Manganese (Mn),Manganese (Mn); mn,ug,mass,1000000,False,
+187,mn_sd,mn_e,mn,Manganese (Mn),Manganese (Mn); mn_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+188,hg,hg,hg,Mercury (Hg),Mercury (Hg); hg,ng,mass,1000000000,False,
+189,hg_sd,hg_e,hg,Mercury (Hg),Mercury (Hg); hg_e,ng,mass,1000000000,True,Inferred standard deviation column from IFCT package *_e fields.
+190,mo,mo,mo,Molybdenum (Mo),Molybdenum (Mo); mo,ug,mass,1000000,False,
+191,mo_sd,mo_e,mo,Molybdenum (Mo),Molybdenum (Mo); mo_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+192,ni,ni,ni,Nickel (Ni),Nickel (Ni); ni,ug,mass,1000000,False,
+193,ni_sd,ni_e,ni,Nickel (Ni),Nickel (Ni); ni_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+194,p,p,p,Phosphorus (P),Phosphorus (P); p,mg,mass,1000,False,
+195,p_sd,p_e,p,Phosphorus (P),Phosphorus (P); p_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+196,k,k,k,Potassium (K),Potassium (K); k,mg,mass,1000,False,
+197,k_sd,k_e,k,Potassium (K),Potassium (K); k_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+198,se,se,se,Selenium (Se),Selenium (Se); se,ug,mass,1000000,False,
+199,se_sd,se_e,se,Selenium (Se),Selenium (Se); se_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+200,na,na,na,Sodium (Na),Sodium (Na); na,mg,mass,1000,False,
+201,na_sd,na_e,na,Sodium (Na),Sodium (Na); na_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+202,zn,zn,zn,Zinc (Zn),Zinc (Zn); zn,ug,mass,1000000,False,
+203,zn_sd,zn_e,zn,Zinc (Zn),Zinc (Zn); zn_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+204,frus,frus,frus,Fructose,Fructose; frus,g,mass,1,False,
+205,frus_sd,frus_e,frus,Fructose,Fructose; frus_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+206,glus,glus,glus,Glucose,Glucose; glus,mg,mass,1000,False,
+207,glus_sd,glus_e,glus,Glucose,Glucose; glus_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+208,sucs,sucs,sucs,Sucrose,Sucrose; sucs,g,mass,1,False,
+209,sucs_sd,sucs_e,sucs,Sucrose,Sucrose; sucs_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+210,mals,mals,mals,Maltose,Maltose; mals,mg,mass,1000,False,
+211,mals_sd,mals_e,mals,Maltose,Maltose; mals_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+212,lactose,lactose,lactose,Lactose,Lactose; lactose,g,mass,1,False,
+213,lactose_sd,lactose_e,lactose,Lactose,Lactose; lactose_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+214,f4d0,f4d0,f4d0,Butyric acid (C4:0),Butyric acid (C4:0); f4d0,mg,mass,1000,False,
+215,f4d0_sd,f4d0_e,f4d0,Butyric acid (C4:0),Butyric acid (C4:0); f4d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+216,f6d0,f6d0,f6d0,Caproic acid (C6:0),Caproic acid (C6:0); f6d0,mg,mass,1000,False,
+217,f6d0_sd,f6d0_e,f6d0,Caproic acid (C6:0),Caproic acid (C6:0); f6d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+218,f8d0,f8d0,f8d0,Caprylic acid (C8:0),Caprylic acid (C8:0); f8d0,g,mass,1,False,
+219,f8d0_sd,f8d0_e,f8d0,Caprylic acid (C8:0),Caprylic acid (C8:0); f8d0_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+220,f10d0,f10d0,f10d0,Capric acid (C10:0),Capric acid (C10:0); f10d0,mg,mass,1000,False,
+221,f10d0_sd,f10d0_e,f10d0,Capric acid (C10:0),Capric acid (C10:0); f10d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+222,f12d0,f12d0,f12d0,Lauric acid (C12:0),Lauric acid (C12:0); f12d0,mg,mass,1000,False,
+223,f12d0_sd,f12d0_e,f12d0,Lauric acid (C12:0),Lauric acid (C12:0); f12d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+224,f14d0,f14d0,f14d0,Myristic acid (C14:0),Myristic acid (C14:0); f14d0,mg,mass,1000,False,
+225,f14d0_sd,f14d0_e,f14d0,Myristic acid (C14:0),Myristic acid (C14:0); f14d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+226,f16d0,f16d0,f16d0,Palmitic acid (C16:0),Palmitic acid (C16:0); f16d0,mg,mass,1000,False,
+227,f16d0_sd,f16d0_e,f16d0,Palmitic acid (C16:0),Palmitic acid (C16:0); f16d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+228,f18d0,f18d0,f18d0,Stearic acid (C18:0),Stearic acid (C18:0); f18d0,mg,mass,1000,False,
+229,f18d0_sd,f18d0_e,f18d0,Stearic acid (C18:0),Stearic acid (C18:0); f18d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+230,f20d0,f20d0,f20d0,Arachidic acid (C20:0),Arachidic acid (C20:0); f20d0,mg,mass,1000,False,
+231,f20d0_sd,f20d0_e,f20d0,Arachidic acid (C20:0),Arachidic acid (C20:0); f20d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+232,f22d0,f22d0,f22d0,Behenic acid (C22:0),Behenic acid (C22:0); f22d0,mg,mass,1000,False,
+233,f22d0_sd,f22d0_e,f22d0,Behenic acid (C22:0),Behenic acid (C22:0); f22d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+234,f24d0,f24d0,f24d0,Lignoceric acid (C24:0),Lignoceric acid (C24:0); f24d0,mg,mass,1000,False,
+235,f24d0_sd,f24d0_e,f24d0,Lignoceric acid (C24:0),Lignoceric acid (C24:0); f24d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+236,f14d1cn5,f14d1cn5,f14d1cn5,Myristoleic acid (C14:1),Myristoleic acid (C14:1); f14d1cn5,mg,mass,1000,False,
+237,f14d1cn5_sd,f14d1cn5_e,f14d1cn5,Myristoleic acid (C14:1),Myristoleic acid (C14:1); f14d1cn5_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+238,f16d1cn7,f16d1cn7,f16d1cn7,Palmitoleic acid (C16:1),Palmitoleic acid (C16:1); f16d1cn7,mg,mass,1000,False,
+239,f16d1cn7_sd,f16d1cn7_e,f16d1cn7,Palmitoleic acid (C16:1),Palmitoleic acid (C16:1); f16d1cn7_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+240,f18d1cn9,f18d1cn9,f18d1cn9,Oleic acid (C18:1n9),Oleic acid (C18:1n9); f18d1cn9,g,mass,1,False,
+241,f18d1cn9_sd,f18d1cn9_e,f18d1cn9,Oleic acid (C18:1n9),Oleic acid (C18:1n9); f18d1cn9_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+242,f18d1tn9,f18d1tn9,f18d1tn9,Elaidic acid (C18:1n9t),Elaidic acid (C18:1n9t); f18d1tn9,g,mass,1,False,
+243,f18d1tn9_sd,f18d1tn9_e,f18d1tn9,Elaidic acid (C18:1n9t),Elaidic acid (C18:1n9t); f18d1tn9_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+244,f20d1cn9,f20d1cn9,f20d1cn9,Eicosenoic acid (C20:1n9),Eicosenoic acid (C20:1n9); f20d1cn9,mg,mass,1000,False,
+245,f20d1cn9_sd,f20d1cn9_e,f20d1cn9,Eicosenoic acid (C20:1n9),Eicosenoic acid (C20:1n9); f20d1cn9_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+246,f22d1cn9,f22d1cn9,f22d1cn9,Erucic acid (C22:1n9),Erucic acid (C22:1n9); f22d1cn9,g,mass,1,False,
+247,f22d1cn9_sd,f22d1cn9_e,f22d1cn9,Erucic acid (C22:1n9),Erucic acid (C22:1n9); f22d1cn9_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+248,f24d1cn9,f24d1cn9,f24d1cn9,Nervonic acid (C24:1n9),Nervonic acid (C24:1n9); f24d1cn9,mg,mass,1000,False,
+249,f24d1cn9_sd,f24d1cn9_e,f24d1cn9,Nervonic acid (C24:1n9),Nervonic acid (C24:1n9); f24d1cn9_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+250,f18d2cn6,f18d2cn6,f18d2cn6,Linoleic acid (C18:2n6),Linoleic acid (C18:2n6); f18d2cn6,g,mass,1,False,
+251,f18d2cn6_sd,f18d2cn6_e,f18d2cn6,Linoleic acid (C18:2n6),Linoleic acid (C18:2n6); f18d2cn6_e,g,mass,1,True,Inferred standard deviation column from IFCT package *_e fields.
+252,f20d2n6,f20d2n6,f20d2n6,Eicosadienoic acid (C20:2),Eicosadienoic acid (C20:2); f20d2n6,mg,mass,1000,False,
+253,f20d2n6_sd,f20d2n6_e,f20d2n6,Eicosadienoic acid (C20:2),Eicosadienoic acid (C20:2); f20d2n6_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+254,f18d3n3,f18d3n3,f18d3n3,α-Linolenic acid (C18:3n3),α-Linolenic acid (C18:3n3); f18d3n3,mg,mass,1000,False,
+255,f18d3n3_sd,f18d3n3_e,f18d3n3,α-Linolenic acid (C18:3n3),α-Linolenic acid (C18:3n3); f18d3n3_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+256,f20d4n6,f20d4n6,f20d4n6,Arachidonic acid (C20:4n6),Arachidonic acid (C20:4n6); f20d4n6,mg,mass,1000,False,
+257,f20d4n6_sd,f20d4n6_e,f20d4n6,Arachidonic acid (C20:4n6),Arachidonic acid (C20:4n6); f20d4n6_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+258,f11d0,f11d0,f11d0,Undecanoic acid (C11:0),Undecanoic acid (C11:0); f11d0,ug,mass,1000000,False,
+259,f11d0_sd,f11d0_e,f11d0,Undecanoic acid (C11:0),Undecanoic acid (C11:0); f11d0_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+260,f15d0,f15d0,f15d0,Pentadecanoic acid (C15:0),Pentadecanoic acid (C15:0); f15d0,mg,mass,1000,False,
+261,f15d0_sd,f15d0_e,f15d0,Pentadecanoic acid (C15:0),Pentadecanoic acid (C15:0); f15d0_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+262,f20d3n6,f20d3n6,f20d3n6,Eicosatrienoic acid (C20:3n6),Eicosatrienoic acid (C20:3n6); f20d3n6,mg,mass,1000,False,
+263,f20d3n6_sd,f20d3n6_e,f20d3n6,Eicosatrienoic acid (C20:3n6),Eicosatrienoic acid (C20:3n6); f20d3n6_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+264,f20d5n3,f20d5n3,f20d5n3,Eicosapentaenoic acid (C20:5n3),Eicosapentaenoic acid (C20:5n3); f20d5n3,mg,mass,1000,False,
+265,f20d5n3_sd,f20d5n3_e,f20d5n3,Eicosapentaenoic acid (C20:5n3),Eicosapentaenoic acid (C20:5n3); f20d5n3_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+266,f22d6n3,f22d6n3,f22d6n3,Docosahexaenoic acid (C22:6n3),Docosahexaenoic acid (C22:6n3); f22d6n3,mg,mass,1000,False,
+267,f22d6n3_sd,f22d6n3_e,f22d6n3,Docosahexaenoic acid (C22:6n3),Docosahexaenoic acid (C22:6n3); f22d6n3_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+268,f22d2n6,f22d2n6,f22d2n6,Docosadienoic acid (C22:2),Docosadienoic acid (C22:2); f22d2n6,mg,mass,1000,False,
+269,f22d2n6_sd,f22d2n6_e,f22d2n6,Docosadienoic acid (C22:2),Docosadienoic acid (C22:2); f22d2n6_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+270,f22d5n3,f22d5n3,f22d5n3,Docosapentaenoic acid (C22:5n3),Docosapentaenoic acid (C22:5n3); f22d5n3,mg,mass,1000,False,
+271,f22d5n3_sd,f22d5n3_e,f22d5n3,Docosapentaenoic acid (C22:5n3),Docosapentaenoic acid (C22:5n3); f22d5n3_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+272,his,his,his,Histidine,Histidine; his,mg,mass,1000,False,
+273,his_sd,his_e,his,Histidine,Histidine; his_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+274,ile,ile,ile,Isoleucine,Isoleucine; ile,mg,mass,1000,False,
+275,ile_sd,ile_e,ile,Isoleucine,Isoleucine; ile_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+276,leu,leu,leu,Leucine,Leucine; leu,mg,mass,1000,False,
+277,leu_sd,leu_e,leu,Leucine,Leucine; leu_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+278,lys,lys,lys,Lysine,Lysine; lys,mg,mass,1000,False,
+279,lys_sd,lys_e,lys,Lysine,Lysine; lys_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+280,met,met,met,Methionine,Methionine; met,mg,mass,1000,False,
+281,met_sd,met_e,met,Methionine,Methionine; met_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+282,cys,cys,cys,Cysteine,Cysteine; cys,mg,mass,1000,False,
+283,cys_sd,cys_e,cys,Cysteine,Cysteine; cys_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+284,phe,phe,phe,Phenylalanine,Phenylalanine; phe,mg,mass,1000,False,
+285,phe_sd,phe_e,phe,Phenylalanine,Phenylalanine; phe_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+286,thr,thr,thr,Threonine,Threonine; thr,mg,mass,1000,False,
+287,thr_sd,thr_e,thr,Threonine,Threonine; thr_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+288,trp,trp,trp,Tryptophan,Tryptophan; trp,mg,mass,1000,False,
+289,trp_sd,trp_e,trp,Tryptophan,Tryptophan; trp_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+290,val,val,val,Valine,Valine; val,mg,mass,1000,False,
+291,val_sd,val_e,val,Valine,Valine; val_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+292,ala,ala,ala,Alanine,Alanine; ala,mg,mass,1000,False,
+293,ala_sd,ala_e,ala,Alanine,Alanine; ala_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+294,arg,arg,arg,Arginine,Arginine; arg,mg,mass,1000,False,
+295,arg_sd,arg_e,arg,Arginine,Arginine; arg_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+296,asp,asp,asp,Aspartic acid,Aspartic acid; asp,mg,mass,1000,False,
+297,asp_sd,asp_e,asp,Aspartic acid,Aspartic acid; asp_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+298,glu,glu,glu,Glutamic acid,Glucose; glu,mg,mass,1000,False,
+299,glu_sd,glu_e,glu,Glutamic acid,Glucose; glu_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+300,gly,gly,gly,Glycine,Glycine; gly,mg,mass,1000,False,
+301,gly_sd,gly_e,gly,Glycine,Glycine; gly_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+302,pro,pro,pro,Proline,Proline; pro,mg,mass,1000,False,
+303,pro_sd,pro_e,pro,Proline,Proline; pro_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+304,ser,ser,ser,Serine,Serine; ser,mg,mass,1000,False,
+305,ser_sd,ser_e,ser,Serine,Serine; ser_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+306,tyr,tyr,tyr,Tyrosine,Tyrosine; tyr,mg,mass,1000,False,
+307,tyr_sd,tyr_e,tyr,Tyrosine,Tyrosine; tyr_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+308,oxalt,oxalt,oxalt,Oxalates,Oxalates; oxalt,mg,mass,1000,False,
+309,oxalt_sd,oxalt_e,oxalt,Oxalates,Oxalates; oxalt_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+310,oxals,oxals,oxals,Soluble Oxalate,Soluble Oxalate; oxals,mg,mass,1000,False,
+311,oxals_sd,oxals_e,oxals,Soluble Oxalate,Soluble Oxalate; oxals_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+312,oxali,oxali,oxali,Insoluble Oxalate,Insoluble Oxalate; oxali,mg,mass,1000,False,
+313,oxali_sd,oxali_e,oxali,Insoluble Oxalate,Insoluble Oxalate; oxali_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+314,caconac,caconac,caconac,Cis-Aconitic acid,Cis-Aconitic acid; caconac,mg,mass,1000,False,
+315,caconac_sd,caconac_e,caconac,Cis-Aconitic acid,Cis-Aconitic acid; caconac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+316,citac,citac,citac,Citric acid,Citric acid; citac,mg,mass,1000,False,
+317,citac_sd,citac_e,citac,Citric acid,Citric acid; citac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+318,fumac,fumac,fumac,Fumaric acid,Fumaric acid; fumac,mg,mass,1000,False,
+319,fumac_sd,fumac_e,fumac,Fumaric acid,Fumaric acid; fumac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+320,malac,malac,malac,Malic acid,Malic acid; malac,mg,mass,1000,False,
+321,malac_sd,malac_e,malac,Malic acid,Malic acid; malac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+322,quinac,quinac,quinac,Quinic acid,Quinic acid; quinac,mg,mass,1000,False,
+323,quinac_sd,quinac_e,quinac,Quinic acid,Quinic acid; quinac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+324,sucac,sucac,sucac,Succinic acid,Succinic acid; sucac,mg,mass,1000,False,
+325,sucac_sd,sucac_e,sucac,Succinic acid,Succinic acid; sucac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+326,tarac,tarac,tarac,Tartaric acid,Tartaric acid; tarac,mg,mass,1000,False,
+327,tarac_sd,tarac_e,tarac,Tartaric acid,Tartaric acid; tarac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+328,dhbenzac34,dhbenzac34,dhbenzac34,"3,4-Dihydroxy Benzoic acid","3,4-Dihydroxy Benzoic acid; dhbenzac34",ug,mass,1000000,False,
+329,dhbenzac34_sd,dhbenzac34_e,dhbenzac34,"3,4-Dihydroxy Benzoic acid","3,4-Dihydroxy Benzoic acid; dhbenzac34_e",ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+330,hbenzal3,hbenzal3,hbenzal3,3-Hydroxy Benzaldehyde,3-Hydroxy Benzaldehyde; hbenzal3,ug,mass,1000000,False,
+331,hbenzal3_sd,hbenzal3_e,hbenzal3,3-Hydroxy Benzaldehyde,3-Hydroxy Benzaldehyde; hbenzal3_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+332,pcathac,pcathac,pcathac,Protocatechuic acid,Protocatechuic acid; pcathac,ug,mass,1000000,False,
+333,pcathac_sd,pcathac_e,pcathac,Protocatechuic acid,Protocatechuic acid; pcathac_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+334,vanlac,vanlac,vanlac,Vanillic acid,Vanillic acid; vanlac,ug,mass,1000000,False,
+335,vanlac_sd,vanlac_e,vanlac,Vanillic acid,Vanillic acid; vanlac_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+336,gallac,gallac,gallac,Gallic acid,Gallic acid; gallac,mg,mass,1000,False,
+337,gallac_sd,gallac_e,gallac,Gallic acid,Gallic acid; gallac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+338,cinmac,cinmac,cinmac,Cinnamic acid,Cinnamic acid; cinmac,ug,mass,1000000,False,
+339,cinmac_sd,cinmac_e,cinmac,Cinnamic acid,Cinnamic acid; cinmac_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+340,coumaco,coumaco,coumaco,o-Coumaric acid,o-Coumaric acid; coumaco,ug,mass,1000000,False,
+341,coumaco_sd,coumaco_e,coumaco,o-Coumaric acid,o-Coumaric acid; coumaco_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+342,coumacp,coumacp,coumacp,p-Coumaric acid,p-Coumaric acid; coumacp,ug,mass,1000000,False,
+343,coumacp_sd,coumacp_e,coumacp,p-Coumaric acid,p-Coumaric acid; coumacp_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+344,caffac,caffac,caffac,Caffeic acid,Caffeic acid; caffac,ug,mass,1000000,False,
+345,caffac_sd,caffac_e,caffac,Caffeic acid,Caffeic acid; caffac_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+346,chlrac,chlrac,chlrac,Chlorogenic acid,Chlorogenic acid; chlrac,mg,mass,1000,False,
+347,chlrac_sd,chlrac_e,chlrac,Chlorogenic acid,Chlorogenic acid; chlrac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+348,ferac,ferac,ferac,Ferulic acid,Ferulic acid; ferac,ug,mass,1000000,False,
+349,ferac_sd,ferac_e,ferac,Ferulic acid,Ferulic acid; ferac_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+350,apigen,apigen,apigen,Apigenin,Apigenin; apigen,mg,mass,1000,False,
+351,apigen_sd,apigen_e,apigen,Apigenin,Apigenin; apigen_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+352,apigen6cgls,apigen6cgls,apigen6cgls,Apigenin-6-C-gluoside,Apigenin-6-C-gluoside; apigen6cgls,ug,mass,1000000,False,
+353,apigen6cgls_sd,apigen6cgls_e,apigen6cgls,Apigenin-6-C-gluoside,Apigenin-6-C-gluoside; apigen6cgls_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+354,apigen7onshps,apigen7onshps,apigen7onshps,Apigenin-7-O-neohesperidoside,Apigenin-7-O-neohesperidoside; apigen7onshps,mg,mass,1000,False,
+355,apigen7onshps_sd,apigen7onshps_e,apigen7onshps,Apigenin-7-O-neohesperidoside,Apigenin-7-O-neohesperidoside; apigen7onshps_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+356,luteol,luteol,luteol,Luteolin,Luteolin; luteol,ug,mass,1000000,False,
+357,luteol_sd,luteol_e,luteol,Luteolin,Luteolin; luteol_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+358,kaemf,kaemf,kaemf,Kaempferol,Kaempferol; kaemf,mg,mass,1000,False,
+359,kaemf_sd,kaemf_e,kaemf,Kaempferol,Kaempferol; kaemf_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+360,querce,querce,querce,Quercetin,Quercetin; querce,mg,mass,1000,False,
+361,querce_sd,querce_e,querce,Quercetin,Quercetin; querce_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+362,querce3bdgls,querce3bdgls,querce3bdgls,Quercetin-3-β-D-glucoside,Quercetin-3-β-D-glucoside; querce3bdgls,mg,mass,1000,False,
+363,querce3bdgls_sd,querce3bdgls_e,querce3bdgls,Quercetin-3-β-D-glucoside,Quercetin-3-β-D-glucoside; querce3bdgls_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+364,querce3ortns,querce3ortns,querce3ortns,Quercetin-3-O-rutinoside,Quercetin-3-O-rutinoside; querce3ortns,mg,mass,1000,False,
+365,querce3ortns_sd,querce3ortns_e,querce3ortns,Quercetin-3-O-rutinoside,Quercetin-3-O-rutinoside; querce3ortns_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+366,querce3bgls,querce3bgls,querce3bgls,Quercetin-3-β-galactoside,Quercetin-3-β-galactoside; querce3bgls,mg,mass,1000,False,
+367,querce3bgls_sd,querce3bgls_e,querce3bgls,Quercetin-3-β-galactoside,Quercetin-3-β-galactoside; querce3bgls_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+368,isormt,isormt,isormt,Isorhamnetin,Isorhamnetin; isormt,mg,mass,1000,False,
+369,isormt_sd,isormt_e,isormt,Isorhamnetin,Isorhamnetin; isormt_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+370,myrct,myrct,myrct,Myricetin,Myricetin; myrct,mg,mass,1000,False,
+371,myrct_sd,myrct_e,myrct,Myricetin,Myricetin; myrct_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+372,rsvrtol,rsvrtol,rsvrtol,Resvertrol,Resvertrol; rsvrtol,ug,mass,1000000,False,
+373,rsvrtol_sd,rsvrtol_e,rsvrtol,Resvertrol,Resvertrol; rsvrtol_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+374,hespt,hespt,hespt,Hesperetin,Hesperetin; hespt,mg,mass,1000,False,
+375,hespt_sd,hespt_e,hespt,Hesperetin,Hesperetin; hespt_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+376,narng,narng,narng,Naringenin,Naringenin; narng,mg,mass,1000,False,
+377,narng_sd,narng_e,narng,Naringenin,Naringenin; narng_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+378,hespd,hespd,hespd,Hesperdin,Hesperdin; hespd,mg,mass,1000,False,
+379,hespd_sd,hespd_e,hespd,Hesperdin,Hesperdin; hespd_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+380,daidzn,daidzn,daidzn,Daidzein,Daidzein; daidzn,mg,mass,1000,False,
+381,daidzn_sd,daidzn_e,daidzn,Daidzein,Daidzein; daidzn_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+382,gnstein,gnstein,gnstein,Genistein,Genistein; gnstein,mg,mass,1000,False,
+383,gnstein_sd,gnstein_e,gnstein,Genistein,Genistein; gnstein_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+384,epicatec,epicatec,epicatec,(-)-Epicatechin,(-)-Epicatechin; epicatec,mg,mass,1000,False,
+385,epicatec_sd,epicatec_e,epicatec,(-)-Epicatechin,(-)-Epicatechin; epicatec_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+386,epicategc,epicategc,epicategc,(-)-Epigallo catechin,(-)-Epigallo catechin; epicategc,ug,mass,1000000,False,
+387,epicategc_sd,epicategc_e,epicategc,(-)-Epigallo catechin,(-)-Epigallo catechin; epicategc_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+388,epicatgc3gal,epicatgc3gal,epicatgc3gal,(-)-Epigallo catechin 3-gallate,(-)-Epigallo catechin 3-gallate; epicatgc3gal,ug,mass,1000000,False,
+389,epicatgc3gal_sd,epicatgc3gal_e,epicatgc3gal,(-)-Epigallo catechin 3-gallate,(-)-Epigallo catechin 3-gallate; epicatgc3gal_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+390,catec,catec,catec,(+)-Catechin,(+)-Catechin; catec,mg,mass,1000,False,
+391,catec_sd,catec_e,catec,(+)-Catechin,(+)-Catechin; catec_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+392,galcatecgal,galcatecgal,galcatecgal,(-)-Gallocatechin gallate,(-)-Gallocatechin gallate; galcatecgal,ug,mass,1000000,False,
+393,galcatecgal_sd,galcatecgal_e,galcatecgal,(-)-Gallocatechin gallate,(-)-Gallocatechin gallate; galcatecgal_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+394,galcatec,galcatec,galcatec,(-)-Gallocatechin,(-)-Gallocatechin; galcatec,ug,mass,1000000,False,
+395,galcatec_sd,galcatec_e,galcatec,(-)-Gallocatechin,(-)-Gallocatechin; galcatec_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+396,syrgac,syrgac,syrgac,Syringic acid,Syringic acid; syrgac,mg,mass,1000,False,
+397,syrgac_sd,syrgac_e,syrgac,Syringic acid,Syringic acid; syrgac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+398,sinpac,sinpac,sinpac,Sinapinic acid,Sinapinic acid; sinpac,mg,mass,1000,False,
+399,sinpac_sd,sinpac_e,sinpac,Sinapinic acid,Sinapinic acid; sinpac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+400,ellgac,ellgac,ellgac,Ellagic acid,Ellagic acid; ellgac,mg,mass,1000,False,
+401,ellgac_sd,ellgac_e,ellgac,Ellagic acid,Ellagic acid; ellgac_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+402,rafs,rafs,rafs,Raffinose,Raffinose; rafs,mg,mass,1000,False,
+403,rafs_sd,rafs_e,rafs,Raffinose,Raffinose; rafs_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+404,stas,stas,stas,Stachyose,Stachyose; stas,mg,mass,1000,False,
+405,stas_sd,stas_e,stas,Stachyose,Stachyose; stas_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+406,vers,vers,vers,Verbascose,Verbascose; vers,mg,mass,1000,False,
+407,vers_sd,vers_e,vers,Verbascose,Verbascose; vers_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+408,ajgs,ajgs,ajgs,Ajugose,Ajugose; ajgs,mg,mass,1000,False,
+409,ajgs_sd,ajgs_e,ajgs,Ajugose,Ajugose; ajgs_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+410,camt,camt,camt,Campesterol,Campesterol; camt,mg,mass,1000,False,
+411,camt_sd,camt_e,camt,Campesterol,Campesterol; camt_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+412,stgstr,stgstr,stgstr,Stigmasterol,Stigmasterol; stgstr,mg,mass,1000,False,
+413,stgstr_sd,stgstr_e,stgstr,Stigmasterol,Stigmasterol; stgstr_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+414,stostrb,stostrb,stostrb,β-Sitosterol,β-Sitosterol; stostrb,mg,mass,1000,False,
+415,stostrb_sd,stostrb_e,stostrb,β-Sitosterol,β-Sitosterol; stostrb_e,mg,mass,1000,True,Inferred standard deviation column from IFCT package *_e fields.
+416,carot,carot,carot,Carotenes,Carotenes; carot,ug,mass,1000000,False,
+417,carot_sd,carot_e,carot,Carotenes,Carotenes; carot_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+418,xantp,xantp,xantp,Xanthophylls,Xanthophylls; xantp,ug,mass,1000000,False,
+419,xantp_sd,xantp_e,xantp,Xanthophylls,Xanthophylls; xantp_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.
+420,cartbeq,cartbeq,cartbeq,β-Carotene equivalents,β-Carotene equivalents; cartbeq,ug,mass,1000000,False,
+421,cartbeq_sd,cartbeq_e,cartbeq,β-Carotene equivalents,β-Carotene equivalents; cartbeq_e,ug,mass,1000000,True,Inferred standard deviation column from IFCT package *_e fields.

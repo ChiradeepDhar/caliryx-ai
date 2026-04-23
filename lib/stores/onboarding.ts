@@ -1,8 +1,14 @@
 import { create } from 'zustand';
 
 import type { ActivityLevel, Goal, Sex } from '@/lib/fitness/tdee';
+import type { DietPreference, Motivation } from '@/types/database';
 
 export type OnboardingDraft = {
+  // Hook Q&A (collected before the calc flow — motivates the user and
+  // primes personalised copy later on).
+  motivation: Motivation | null;
+  dietPreference: DietPreference | null;
+  // Numeric/medical inputs that feed the TDEE calculation.
   sex: Sex | null;
   dobISO: string | null; // YYYY-MM-DD
   heightCm: number | null;
@@ -17,6 +23,8 @@ type OnboardingStore = OnboardingDraft & {
 };
 
 const EMPTY: OnboardingDraft = {
+  motivation: null,
+  dietPreference: null,
   sex: null,
   dobISO: null,
   heightCm: null,

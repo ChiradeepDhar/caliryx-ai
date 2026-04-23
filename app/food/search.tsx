@@ -11,8 +11,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { type Food, useFoodSearch, useRecentFoods, type MealType } from '@/lib/foods';
+import {
+  dietTagsForPreference,
+  type Food,
+  useFoodSearch,
+  useRecentFoods,
+  type MealType,
+} from '@/lib/foods';
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/nutrition/totals';
+import { useProfile } from '@/lib/profile';
 
 /**
  * Step 1 of the food-logging flow.
@@ -36,8 +43,16 @@ export default function FoodSearchScreen() {
   const [query, setQuery] = useState('');
 
   const trimmed = query.trim();
+  // Apply the user's diet preference as a default filter on catalog
+  // searches. `showAll` is a local toggle that lets a veg user peek at
+  // non-veg results without changing their profile.
+  const [showAll, setShowAll] = useState(false);
+  const { data: profile } = useProfile();
+  const dietFilter = showAll
+    ? null
+    : dietTagsForPreference(profile?.diet_preference);
   const recents = useRecentFoods();
-  const search = useFoodSearch(trimmed);
+  const search = useFoodSearch(trimmed, dietFilter);
 
   const showing: 'recents' | 'results' = trimmed.length === 0 ? 'recents' : 'results';
   const data = showing === 'recents' ? recents.data ?? [] : search.data ?? [];
@@ -106,6 +121,20 @@ export default function FoodSearchScreen() {
         </Pressable>
       </View>
 
+      {/* Diet filter status line: visible only when a filter is active.
+          Lets the user see that their search is constrained and flip it off
+          for a single session without changing their profile default. */}
+      {dietTagsForPreference(profile?.diet_preference) && (
+        <View style={styles.dietRow}>
+          <Text style={styles.dietText}>
+            {showAll ? 'Showing all foods' : `Filtered to ${labelForPref(profile?.diet_preference)}`}
+          </Text>
+          <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={8}>
+            <Text style={styles.dietToggle}>{showAll ? 'Re-apply filter' : 'Show all'}</Text>
+          </Pressable>
+        </View>
+      )}
+
       <Text style={styles.sectionLabel}>{headerLabel}</Text>
 
       <FlatList
@@ -143,6 +172,22 @@ export default function FoodSearchScreen() {
       />
     </SafeAreaView>
   );
+}
+
+// Short human-readable label for the active diet filter, shown in the
+// filter-status row. Returns `null` for non_veg / missing preference which
+// the caller already handles by hiding the row entirely.
+function labelForPref(pref: string | null | undefined): string {
+  switch (pref) {
+    case 'veg':
+      return 'vegetarian';
+    case 'eggetarian':
+      return 'eggetarian';
+    case 'pescetarian':
+      return 'pescetarian (fish OK)';
+    default:
+      return 'your diet';
+  }
 }
 
 function FoodRow({ food, onPress }: { food: Food; onPress: () => void }) {
@@ -216,6 +261,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 6,
+  },
+  dietRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  dietText: { fontSize: 12, color: '#6b7280', fontWeight: '500' },
+  dietToggle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#111827',
+    textDecorationLine: 'underline',
   },
   list: { paddingBottom: 32 },
   row: {

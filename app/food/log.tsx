@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,9 +14,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 
+import { KeyboardDoneBar } from '@/components/keyboard-done-bar';
 import { type MealType, useLogFood, type Food } from '@/lib/foods';
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/nutrition/totals';
 import { supabase } from '@/lib/supabase';
+
+// Stable id for the iOS InputAccessoryView on this screen.
+const DONE_ACCESSORY_ID = 'food-log-done';
 
 /**
  * Step 2 of the food-logging flow.
@@ -116,7 +121,12 @@ export default function FoodLogScreen() {
         <View style={{ width: 60 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onScrollBeginDrag={Keyboard.dismiss}
+      >
         <Text style={styles.foodName}>{food.name}</Text>
         {food.brand ? <Text style={styles.foodBrand}>{food.brand}</Text> : null}
         <Text style={styles.foodServing}>
@@ -150,6 +160,9 @@ export default function FoodLogScreen() {
           placeholder="1"
           placeholderTextColor="#9ca3af"
           selectTextOnFocus
+          // iOS's decimal-pad has no return key — attach a "Done" toolbar
+          // so users can dismiss without tapping elsewhere on the screen.
+          inputAccessoryViewID={DONE_ACCESSORY_ID}
         />
         {parsedServings === null ? (
           <Text style={styles.hintError}>Enter a number between 0 and 100.</Text>
@@ -184,6 +197,8 @@ export default function FoodLogScreen() {
           )}
         </Pressable>
       </View>
+
+      <KeyboardDoneBar nativeID={DONE_ACCESSORY_ID} />
     </SafeAreaView>
   );
 }

@@ -36,6 +36,8 @@ credentials.json
 
 # ---- Dependencies ----
 node_modules/
+.ifct-tools/
+.ifct-tools-legacy/
 
 # ---- Expo ----
 .expo/

@@ -5,6 +5,17 @@
 
 // ---------- Row types ----------
 
+export type DietPreference = 'veg' | 'eggetarian' | 'pescetarian' | 'non_veg';
+
+export type Motivation =
+  | 'lose_weight'
+  | 'build_muscle'
+  | 'eat_healthier'
+  | 'track_macros'
+  | 'sports_performance'
+  | 'manage_condition'
+  | 'just_curious';
+
 export type ProfileRow = {
   id: string;
   username: string | null;
@@ -19,15 +30,21 @@ export type ProfileRow = {
   protein_goal_g: number | null;
   carbs_goal_g: number | null;
   fat_goal_g: number | null;
+  // Added in migration 0008. Drives the default food-search filter and the
+  // personalised onboarding copy. Nullable — existing profiles predate it.
+  diet_preference: DietPreference | null;
+  motivation: Motivation | null;
   onboarding_completed_at: string | null;
   created_at: string;
   updated_at: string;
 };
 
+export type DietTag = 'veg' | 'egg' | 'fish' | 'nonveg';
+
 export type FoodRow = {
   id: string;
   // 'ifct' added in migration 0006 (Indian Food Composition Tables seed).
-  // 'ai' will be added in migration 0007 when the plate-photo feature lands.
+  // 'ai' will be added in a later migration when the plate-photo feature lands.
   source: 'custom' | 'usda' | 'off' | 'branded' | 'ifct';
   source_id: string | null;
   name: string;
@@ -42,6 +59,13 @@ export type FoodRow = {
   fiber_g: number | null;
   sugar_g: number | null;
   sodium_mg: number | null;
+  // Added in migration 0007 (full IFCT import). food_group mirrors the IFCT
+  // taxonomy, diet_tag drives the veg/non-veg filter, aliases holds local-
+  // language names for trigram search. All nullable to keep pre-0007 rows
+  // (custom uploads, OFF scans) valid.
+  food_group: string | null;
+  diet_tag: DietTag | null;
+  aliases: string | null;
   created_by: string | null;
   is_verified: boolean;
   created_at: string;

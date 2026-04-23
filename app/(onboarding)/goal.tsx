@@ -66,7 +66,9 @@ export default function OnboardingGoal() {
     if (!preview || !user) return;
     try {
       setSaving(true);
-      // 1. Update profile with goals + mark onboarded.
+      // 1. Update profile with goals + mark onboarded. diet_preference and
+      //    motivation are written only when the user picked them (skip-safe)
+      //    so we don't overwrite any pre-existing value with null.
       await updateProfile.mutateAsync({
         sex: draft.sex,
         date_of_birth: draft.dobISO,
@@ -77,6 +79,8 @@ export default function OnboardingGoal() {
         protein_goal_g: preview.proteinG,
         carbs_goal_g: preview.carbsG,
         fat_goal_g: preview.fatG,
+        ...(draft.dietPreference ? { diet_preference: draft.dietPreference } : {}),
+        ...(draft.motivation ? { motivation: draft.motivation } : {}),
         onboarding_completed_at: new Date().toISOString(),
       });
       // 2. Seed the first weight measurement so Progress tab has a starting point.

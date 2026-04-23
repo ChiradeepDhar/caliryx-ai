@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,8 +13,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { KeyboardDoneBar } from '@/components/keyboard-done-bar';
 import { useCreateFood, useLogFood, type MealType } from '@/lib/foods';
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/nutrition/totals';
+
+// The numeric-pad TextInputs on this screen (serving size, calories, macros)
+// have no return key, so we attach an iOS accessory bar with a Done button.
+const DONE_ACCESSORY_ID = 'food-custom-done';
 
 /**
  * Step 3 (branch) of the food-logging flow: create a custom food and
@@ -111,7 +117,9 @@ export default function CustomFoodScreen() {
 
       <ScrollView
         contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onScrollBeginDrag={Keyboard.dismiss}>
         {barcode ? (
           <View style={styles.barcodeBanner}>
             <Text style={styles.barcodeLabel}>Scanned barcode</Text>
@@ -162,6 +170,7 @@ export default function CustomFoodScreen() {
             style={styles.input}
             placeholder="100"
             placeholderTextColor="#9ca3af"
+            inputAccessoryViewID={DONE_ACCESSORY_ID}
           />
         </Field>
 
@@ -174,6 +183,7 @@ export default function CustomFoodScreen() {
               style={styles.input}
               placeholder="0"
               placeholderTextColor="#9ca3af"
+              inputAccessoryViewID={DONE_ACCESSORY_ID}
             />
           </Field>
           <Field label="Protein (g)" grid>
@@ -184,6 +194,7 @@ export default function CustomFoodScreen() {
               style={styles.input}
               placeholder="0"
               placeholderTextColor="#9ca3af"
+              inputAccessoryViewID={DONE_ACCESSORY_ID}
             />
           </Field>
         </View>
@@ -196,6 +207,7 @@ export default function CustomFoodScreen() {
               style={styles.input}
               placeholder="0"
               placeholderTextColor="#9ca3af"
+              inputAccessoryViewID={DONE_ACCESSORY_ID}
             />
           </Field>
           <Field label="Fat (g)" grid>
@@ -206,6 +218,7 @@ export default function CustomFoodScreen() {
               style={styles.input}
               placeholder="0"
               placeholderTextColor="#9ca3af"
+              inputAccessoryViewID={DONE_ACCESSORY_ID}
             />
           </Field>
         </View>
@@ -227,6 +240,8 @@ export default function CustomFoodScreen() {
           )}
         </Pressable>
       </View>
+
+      <KeyboardDoneBar nativeID={DONE_ACCESSORY_ID} />
     </SafeAreaView>
   );
 }

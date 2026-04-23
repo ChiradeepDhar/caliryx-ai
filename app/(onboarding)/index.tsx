@@ -16,17 +16,21 @@ export default function OnboardingWelcome() {
           <Text style={styles.emoji}>🎯</Text>
           <Text style={styles.title}>{firstName ? `Welcome, ${firstName}!` : 'Welcome!'}</Text>
           <Text style={styles.subtitle}>
-            Let&apos;s set your personal calorie and macro targets. Takes about a minute.
+            A couple of quick taps and your personal calorie + macro plan is ready. Less than two minutes.
           </Text>
         </View>
 
         <View style={styles.steps}>
-          <Step num="1" label="Basics — sex, birthday, height" />
-          <Step num="2" label="Current weight + activity level" />
-          <Step num="3" label="Pick a goal and we&apos;ll do the math" />
+          {/* 5 visible steps = welcome + Q&A (motivation, diet) + 3 calc
+              steps (basics, activity, goal). Copy emphasises the hook
+              ("personalised", "your food") to keep engagement high. */}
+          <Step num="1" label="Why you&apos;re here + what you eat" />
+          <Step num="2" label="Basics — sex, birthday, height" />
+          <Step num="3" label="Current weight + activity" />
+          <Step num="4" label="Your goal → your daily plan" />
         </View>
 
-        <Pressable style={styles.cta} onPress={() => router.push('/(onboarding)/basics')}>
+        <Pressable style={styles.cta} onPress={() => router.push('/(onboarding)/motivation')}>
           <Text style={styles.ctaText}>Let&apos;s go</Text>
         </Pressable>
       </View>
