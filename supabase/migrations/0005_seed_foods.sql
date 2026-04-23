@@ -17,6 +17,33 @@
 -- already exists. We use (source, source_id) as the dedupe key and set
 -- source_id = a stable slug so future reseeds are idempotent.
 
+-- ---------------------------------------------------------------------------
+-- Step 1 — ensure the unique constraint the INSERT below references exists.
+--
+-- Migration 0001 created only a plain (non-unique) index on (source,
+-- source_id), so `ON CONFLICT (source, source_id)` has nothing to target and
+-- Postgres raises "42P10: there is no unique or exclusion constraint matching
+-- the ON CONFLICT specification".
+--
+-- We add the constraint FIRST, before the INSERT. Putting it after (as a
+-- fix-forward) doesn't work — each statement is planned and executed in
+-- sequence, so the INSERT fails before the later DO block ever runs.
+-- Wrapped in a guard so re-running this migration is a no-op.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+      where conname = 'foods_source_source_id_unique'
+  ) then
+    alter table public.foods
+      add constraint foods_source_source_id_unique unique (source, source_id);
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Step 2 — seed the catalog.
+-- ---------------------------------------------------------------------------
 insert into public.foods
   (source, source_id, name, brand, serving_size_g, serving_description,
    calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
@@ -65,17 +92,3 @@ values
   ('usda', 'seed:peanut-butter',       'Peanut butter, smooth',         null, 100, '2 tbsp (32 g)',       588, 25.1, 19.6, 50.4,  6.0, 9.2,  476, true, null),
   ('usda', 'seed:almonds',             'Almonds',                       null, 100, '1/4 cup (35 g)',      579, 21.2, 21.6, 49.9, 12.5, 4.4,  1,   true, null)
 on conflict (source, source_id) do nothing;
-
--- The existing `foods_source_source_id_idx` in migration 0001 is a plain
--- (non-unique) index, so the ON CONFLICT above needs a unique constraint to
--- target. Add one if it's missing — idempotent via IF NOT EXISTS.
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint
-      where conname = 'foods_source_source_id_unique'
-  ) then
-    alter table public.foods
-      add constraint foods_source_source_id_unique unique (source, source_id);
-  end if;
-end $$;
