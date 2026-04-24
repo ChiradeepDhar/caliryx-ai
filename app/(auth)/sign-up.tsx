@@ -10,13 +10,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/lib/auth';
 
 export default function SignUpScreen() {
   const { signUpWithEmail } = useAuth();
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -37,11 +38,12 @@ export default function SignUpScreen() {
     }
     try {
       setBusy(true);
-      await signUpWithEmail(email.trim(), password);
-      Alert.alert(
-        'Check your inbox',
-        'We sent you a confirmation email. Verify your address, then sign in.',
-      );
+      const trimmed = email.trim();
+      await signUpWithEmail(trimmed, password);
+      // The Supabase project ships a 6-digit code (not a URL) because the
+      // confirmation email template uses `{{ .Token }}`. Navigate to verify
+      // and carry the email so the OTP screen knows which account to verify.
+      router.replace({ pathname: '/(auth)/verify', params: { email: trimmed } });
     } catch (err: any) {
       Alert.alert('Sign-up failed', err.message ?? 'Something went wrong.');
     } finally {
@@ -96,6 +98,9 @@ export default function SignUpScreen() {
                 <Text style={styles.primaryBtnText}>Create account</Text>
               )}
             </Pressable>
+            <Text style={styles.fineprint}>
+              We&apos;ll email you a verification code to confirm your address.
+            </Text>
           </View>
 
           <View style={styles.footer}>
@@ -135,6 +140,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   btnDisabled: { opacity: 0.6 },
+  fineprint: { fontSize: 12, color: '#9ca3af', textAlign: 'center', marginTop: 4 },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
   footerText: { color: '#6b7280' },
   footerLink: { color: '#111827', fontWeight: '600' },

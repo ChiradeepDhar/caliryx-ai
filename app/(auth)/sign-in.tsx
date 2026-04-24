@@ -10,13 +10,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/lib/auth';
 
 export default function SignInScreen() {
   const { signInWithEmail, signInWithGoogle } = useAuth();
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<null | 'email' | 'google'>(null);
@@ -30,6 +31,15 @@ export default function SignInScreen() {
       setBusy('email');
       await signInWithEmail(email.trim(), password);
     } catch (err: any) {
+      // Users who signed up but never entered their OTP land here with a
+      // "Email not confirmed" error from Supabase. Deep-link them into the
+      // verify screen instead of showing a dead-end alert — they can pick
+      // up right where they left off.
+      const msg = String(err?.message ?? '').toLowerCase();
+      if (msg.includes('not confirmed') || msg.includes('email_not_confirmed')) {
+        router.replace({ pathname: '/(auth)/verify', params: { email: email.trim() } });
+        return;
+      }
       Alert.alert('Sign-in failed', err.message ?? 'Something went wrong.');
     } finally {
       setBusy(null);

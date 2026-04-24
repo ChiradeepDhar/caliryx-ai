@@ -66,9 +66,11 @@ export default function OnboardingGoal() {
     if (!preview || !user) return;
     try {
       setSaving(true);
-      // 1. Update profile with goals + mark onboarded. diet_preference and
-      //    motivation are written only when the user picked them (skip-safe)
-      //    so we don't overwrite any pre-existing value with null.
+      // 1. Update profile with goals + mark onboarded. Optional Q&A fields
+      //    (display_name, diet_preference, motivation, and the Phase-2b.3c
+      //    custom-plan Q&A block) are only written when the user actually
+      //    picked them — spread-guarded so skipping a screen never clobbers
+      //    a pre-existing value with null.
       await updateProfile.mutateAsync({
         sex: draft.sex,
         date_of_birth: draft.dobISO,
@@ -79,8 +81,17 @@ export default function OnboardingGoal() {
         protein_goal_g: preview.proteinG,
         carbs_goal_g: preview.carbsG,
         fat_goal_g: preview.fatG,
+        ...(draft.displayName ? { display_name: draft.displayName } : {}),
         ...(draft.dietPreference ? { diet_preference: draft.dietPreference } : {}),
         ...(draft.motivation ? { motivation: draft.motivation } : {}),
+        ...(draft.mealsPerDay ? { meals_per_day: draft.mealsPerDay } : {}),
+        ...(draft.cuisinePreference ? { cuisine_preference: draft.cuisinePreference } : {}),
+        ...(draft.cookingTime ? { cooking_time: draft.cookingTime } : {}),
+        ...(draft.eatOutFrequency ? { eat_out_frequency: draft.eatOutFrequency } : {}),
+        ...(draft.workoutFrequency ? { workout_frequency: draft.workoutFrequency } : {}),
+        ...(draft.sleepHours ? { sleep_hours: draft.sleepHours } : {}),
+        ...(draft.stressLevel ? { stress_level: draft.stressLevel } : {}),
+        ...(draft.biggestChallenge ? { biggest_challenge: draft.biggestChallenge } : {}),
         onboarding_completed_at: new Date().toISOString(),
       });
       // 2. Seed the first weight measurement so Progress tab has a starting point.

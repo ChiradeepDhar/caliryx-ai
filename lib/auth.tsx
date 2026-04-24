@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import * as AuthSession from 'expo-auth-session';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 
@@ -13,7 +12,17 @@ type AuthContextValue = {
   user: User | null;
   loading: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  /**
+   * Signs up with email + password. The Supabase project is configured to
+   * deliver a 6-digit OTP instead of a confirmation URL (email template uses
+   * `{{ .Token }}`). After this resolves successfully the caller should
+   * navigate to `/verify?email=<email>` where the user enters the code.
+   */
   signUpWithEmail: (email: string, password: string) => Promise<void>;
+  /** Verifies the 6-digit signup OTP. On success the session is established. */
+  verifySignupOtp: (email: string, token: string) => Promise<void>;
+  /** Resends the signup OTP. Throws on rate-limit / invalid email. */
+  resendSignupOtp: (email: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -66,12 +75,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (error) throw error;
       },
       async signUpWithEmail(email, password) {
-        const redirectTo = AuthSession.makeRedirectUri({ scheme: 'califyai', path: 'auth/callback' });
-        const { error } = await supabase.auth.signUp({
+        // The Supabase project's confirmation email template must include
+        // `{{ .Token }}` so the user gets a 6-digit code in place of a
+        // confirmation URL. We intentionally do NOT pass emailRedirectTo —
+        // there's no link to click, only a code to enter in the app.
+        const { error } = await supabase.auth.signUp({ email, password });
+        if (error) throw error;
+      },
+      async verifySignupOtp(email, token) {
+        // type: 'signup' matches the signup flow. On success Supabase sets
+        // the session and our onAuthStateChange listener picks it up — the
+        // AuthGate then routes the user to /(onboarding).
+        const { error } = await supabase.auth.verifyOtp({
           email,
-          password,
-          options: { emailRedirectTo: redirectTo },
+          token,
+          type: 'signup',
         });
+        if (error) throw error;
+      },
+      async resendSignupOtp(email) {
+        // Rate-limited on the Supabase side (default: 60s between sends).
+        // Surface the raw error so the UI can show "please wait N seconds".
+        const { error } = await supabase.auth.resend({ email, type: 'signup' });
         if (error) throw error;
       },
       async signInWithGoogle() {

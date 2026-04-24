@@ -16,6 +16,41 @@ export type Motivation =
   | 'manage_condition'
   | 'just_curious';
 
+// ---------- Expanded onboarding Q&A (migration 0009) ----------
+// These are kept as short text enums so downstream personalisation code
+// (and future LLM prompt assembly) never has to defend against unexpected
+// values. All nullable — each screen is skip-safe.
+
+export type MealsPerDay = '2' | '3' | '4' | '5_plus' | 'irregular';
+
+export type CuisinePreference =
+  | 'north_indian'
+  | 'south_indian'
+  | 'east_indian'
+  | 'west_indian'
+  | 'pan_indian'
+  | 'international'
+  | 'no_preference';
+
+export type CookingTime = 'under_15' | '15_30' | '30_60' | 'love_cooking' | 'dont_cook';
+
+export type EatOutFrequency = 'rarely' | 'weekly' | 'multiple_weekly' | 'daily';
+
+export type WorkoutFrequency = 'none' | '1_2' | '3_4' | '5_plus';
+
+export type SleepHours = 'under_6' | '6_7' | '7_8' | '8_plus';
+
+export type StressLevel = 'low' | 'moderate' | 'high' | 'very_high';
+
+export type BiggestChallenge =
+  | 'snacking'
+  | 'portion_control'
+  | 'emotional_eating'
+  | 'eating_out'
+  | 'no_time_to_cook'
+  | 'inconsistency'
+  | 'lack_of_knowledge';
+
 export type ProfileRow = {
   id: string;
   username: string | null;
@@ -34,6 +69,16 @@ export type ProfileRow = {
   // personalised onboarding copy. Nullable — existing profiles predate it.
   diet_preference: DietPreference | null;
   motivation: Motivation | null;
+  // Added in migration 0009. Expanded Q&A so custom-plan logic has enough
+  // context to generate meaningful recommendations. All nullable / skip-safe.
+  meals_per_day: MealsPerDay | null;
+  cuisine_preference: CuisinePreference | null;
+  cooking_time: CookingTime | null;
+  eat_out_frequency: EatOutFrequency | null;
+  workout_frequency: WorkoutFrequency | null;
+  sleep_hours: SleepHours | null;
+  stress_level: StressLevel | null;
+  biggest_challenge: BiggestChallenge | null;
   onboarding_completed_at: string | null;
   created_at: string;
   updated_at: string;

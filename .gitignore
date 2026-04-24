@@ -89,3 +89,4 @@ coverage/
 
 # ---- Legacy scaffold leftovers ----
 app-example/
+.claude/worktrees/

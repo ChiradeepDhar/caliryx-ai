@@ -64,13 +64,13 @@ export default function OnboardingDiet() {
 
   const handleSelect = (value: DietPreference) => {
     draft.set({ dietPreference: value });
-    router.push('/(onboarding)/basics');
+    router.push('/(onboarding)/meals-per-day');
   };
 
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <Text style={styles.stepHint}>A quick Q&amp;A · 2 of 2</Text>
+        <Text style={styles.stepHint}>Getting to know you · 2 of 10</Text>
         <Text style={styles.title}>What do you eat?</Text>
         <Text style={styles.subtitle}>
           We&apos;ll show foods that match your diet first. You can change this any time in Profile.
@@ -102,7 +102,7 @@ export default function OnboardingDiet() {
           })}
         </View>
 
-        <Pressable style={styles.skip} onPress={() => router.push('/(onboarding)/basics')}>
+        <Pressable style={styles.skip} onPress={() => router.push('/(onboarding)/meals-per-day')}>
           <Text style={styles.skipText}>Skip — I&apos;ll decide later</Text>
         </Pressable>
       </ScrollView>

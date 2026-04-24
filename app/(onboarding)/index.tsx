@@ -21,16 +21,17 @@ export default function OnboardingWelcome() {
         </View>
 
         <View style={styles.steps}>
-          {/* 5 visible steps = welcome + Q&A (motivation, diet) + 3 calc
-              steps (basics, activity, goal). Copy emphasises the hook
-              ("personalised", "your food") to keep engagement high. */}
-          <Step num="1" label="Why you&apos;re here + what you eat" />
-          <Step num="2" label="Basics — sex, birthday, height" />
-          <Step num="3" label="Current weight + activity" />
-          <Step num="4" label="Your goal → your daily plan" />
+          {/* 4 grouped phases for the preview; the actual flow is 14
+              screens deep but each Q&A screen is a single tap so the
+              whole thing takes ~90 seconds. Copy emphasises personalisation
+              ("your plan", "foods you actually eat") to keep engagement high. */}
+          <Step num="1" label="Your name + why you&apos;re here" />
+          <Step num="2" label="How you eat — diet, cuisine, cooking" />
+          <Step num="3" label="Lifestyle — workouts, sleep, stress" />
+          <Step num="4" label="Basics → your personalised daily plan" />
         </View>
 
-        <Pressable style={styles.cta} onPress={() => router.push('/(onboarding)/motivation')}>
+        <Pressable style={styles.cta} onPress={() => router.push('/(onboarding)/name')}>
           <Text style={styles.ctaText}>Let&apos;s go</Text>
         </Pressable>
       </View>

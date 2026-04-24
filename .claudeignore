@@ -1,0 +1,80 @@
+# MOBILE BUILD OUTPUTS — NEVER READ
+android/
+ios/
+Pods/
+.gradle/
+build/
+dist/
+*.apk
+*.ipa
+*.aab
+*.dSYM
+
+# EXPO AND REACT NATIVE
+.expo/
+.expo-shared/
+.metro-health-check*
+metro-cache/
+
+# DEPENDENCIES
+node_modules/
+.yarn/
+.pnp.js
+.pnp.cjs
+
+# LOCK FILES
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+bun.lockb
+
+# CACHE AND TEMP
+.cache/
+.turbo/
+.parcel-cache/
+tmp/
+temp/
+
+# LOGS AND ENV
+*.log
+npm-debug.log*
+yarn-debug.log*
+.env
+.env.*
+!.env.example
+
+# GENERATED AND MINIFIED
+*.min.js
+*.min.css
+*.map
+*.chunk.js
+*.bundle.js
+coverage/
+.nyc_output/
+__pycache__/
+*.pyc
+
+# BINARY ASSETS
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+*.mp4
+*.mp3
+*.mov
+*.ttf
+*.otf
+*.woff
+*.woff2
+*.pdf
+
+# EAS AND EXPO MANAGED
+.easignore
+eas.json.bak
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

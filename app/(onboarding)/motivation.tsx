@@ -86,7 +86,7 @@ export default function OnboardingMotivation() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <Text style={styles.stepHint}>A quick Q&amp;A · 1 of 2</Text>
+        <Text style={styles.stepHint}>Getting to know you · 1 of 10</Text>
         <Text style={styles.title}>What brings you to Calify?</Text>
         <Text style={styles.subtitle}>
           Pick the one that fits best. We&apos;ll tailor reminders and copy around it.
