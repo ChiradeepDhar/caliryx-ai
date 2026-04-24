@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardDoneBar } from '@/components/keyboard-done-bar';
 import { useCreateFood, useLogFood, type MealType } from '@/lib/foods';
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/nutrition/totals';
+import { formatZodError } from '@/lib/validation/schemas';
 
 // The numeric-pad TextInputs on this screen (serving size, calories, macros)
 // have no return key, so we attach an iOS accessory bar with a Done button.
@@ -101,7 +102,13 @@ export default function CustomFoodScreen() {
       });
       router.dismissAll();
     } catch (e) {
-      Alert.alert('Could not save custom food', (e as Error).message);
+      // Zod validation errors come out of the mutation via .parse() — surface
+      // the field name + reason so the user knows which input to fix.
+      const msg = formatZodError(e);
+      Alert.alert(
+        'Could not save custom food',
+        msg === 'Validation failed.' ? (e as Error).message : msg,
+      );
     }
   };
 

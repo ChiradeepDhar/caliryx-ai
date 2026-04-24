@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { profileUpdateSchema } from '@/lib/validation/schemas';
 import type { Database } from '@/types/database';
 
 export type Profile = Database['public']['Tables']['profiles']['Row'];
@@ -44,9 +45,14 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: async (patch: ProfileUpdate): Promise<Profile> => {
       if (!user) throw new Error('Not signed in.');
+      // Validate every field before sending. The schema is .strict() so
+      // any unknown column name throws immediately instead of reaching
+      // PostgREST, and every numeric has a realistic upper bound so fat-
+      // finger entries don't silently persist.
+      const parsed = profileUpdateSchema.parse(patch);
       const { data, error } = await supabase
         .from('profiles')
-        .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
+        .upsert({ id: user.id, ...parsed }, { onConflict: 'id' })
         .select()
         .single();
       if (error) throw error;

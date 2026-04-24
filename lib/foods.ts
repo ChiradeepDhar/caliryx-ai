@@ -30,6 +30,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { fetchOffProduct, type OffLookupResult } from '@/lib/off';
 import { supabase } from '@/lib/supabase';
+import { customFoodSchema, foodLogSchema } from '@/lib/validation/schemas';
 import type { Database, DietPreference, DietTag } from '@/types/database';
 
 export type Food = Database['public']['Tables']['foods']['Row'];
@@ -229,8 +230,13 @@ export function useCreateFood() {
       >,
     ): Promise<Food> => {
       if (!user) throw new Error('Not signed in.');
+      // Validate client-side before the round-trip. Catches absurd values
+      // (negative calories, 100kg serving sizes, 10,000-char names) with a
+      // clear error message — Postgres CHECK constraints would reject them
+      // too, but with an opaque 400. See lib/validation/schemas.ts.
+      const parsed = customFoodSchema.parse(input);
       const payload: FoodInsert = {
-        ...input,
+        ...parsed,
         source: 'custom',
         created_by: user.id,
         is_verified: false,
@@ -293,13 +299,15 @@ export function useLogFood() {
       notes?: string | null;
     }): Promise<FoodLog> => {
       if (!user) throw new Error('Not signed in.');
+      // Validate: uuid, enum meal type, positive servings ≤ 50, YYYY-MM-DD date.
+      const parsed = foodLogSchema.parse(input);
       const payload: FoodLogInsert = {
         user_id: user.id,
-        food_id: input.foodId,
-        meal_type: input.mealType,
-        servings: input.servings,
-        log_date: input.logDate ?? todayIso(),
-        notes: input.notes ?? null,
+        food_id: parsed.foodId,
+        meal_type: parsed.mealType,
+        servings: parsed.servings,
+        log_date: parsed.logDate ?? todayIso(),
+        notes: parsed.notes ?? null,
       };
       const { data, error } = await supabase
         .from('food_logs')

@@ -23,6 +23,7 @@ import {
 import { useUpdateProfile } from '@/lib/profile';
 import { useOnboardingDraft } from '@/lib/stores/onboarding';
 import { supabase } from '@/lib/supabase';
+import { formatZodError, measurementSchema } from '@/lib/validation/schemas';
 
 const GOAL_OPTIONS: { value: Goal; label: string; description: string }[] = [
   { value: 'lose', label: GOAL_LABEL.lose, description: '~500 kcal deficit / day' },
@@ -95,17 +96,29 @@ export default function OnboardingGoal() {
         onboarding_completed_at: new Date().toISOString(),
       });
       // 2. Seed the first weight measurement so Progress tab has a starting point.
+      // Validate client-side first — bounds (20-500 kg) catch typos before
+      // they become the "start weight" the user's entire progress chart is
+      // anchored on. A bad seed value would poison every future delta.
+      const measurement = measurementSchema.parse({ weight_kg: draft.weightKg });
       const { error: measErr } = await supabase.from('measurements').insert({
         user_id: user.id,
-        weight_kg: draft.weightKg,
+        ...measurement,
       });
       if (measErr) throw measErr;
       // 3. Clear draft + navigate into the app. The auth gate picks up the updated
       // profile via react-query cache, but we push explicitly for instant UX.
       draft.reset();
       router.replace('/(tabs)');
-    } catch (err: any) {
-      Alert.alert('Could not save', err.message ?? 'Something went wrong.');
+    } catch (err: unknown) {
+      // formatZodError surfaces validation errors as "field: reason"; fall
+      // through to the raw message for Supabase / network errors.
+      const msg = formatZodError(err);
+      Alert.alert(
+        'Could not save',
+        msg === 'Validation failed.'
+          ? (err as Error).message ?? 'Something went wrong.'
+          : msg,
+      );
     } finally {
       setSaving(false);
     }

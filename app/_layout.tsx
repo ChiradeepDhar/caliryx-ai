@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import 'react-native-reanimated';
 
+import { ErrorBoundary } from '@/components/error-boundary';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { isOnboarded, useProfile } from '@/lib/profile';
 import { QueryProvider } from '@/lib/query';
@@ -59,6 +60,12 @@ function AuthGate() {
         name="food"
         options={{ headerShown: false, presentation: 'modal' }}
       />
+      {/* Measurement-entry modal (Progress tab → + Add). Same sheet
+          presentation pattern as the food flow. */}
+      <Stack.Screen
+        name="measurement"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }
@@ -66,14 +73,20 @@ function AuthGate() {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
+  // ErrorBoundary is the OUTERMOST wrapper so it can catch errors thrown
+  // from any provider below — including AuthProvider's initial session fetch
+  // or QueryProvider's hydration. A boundary inside the providers would miss
+  // those and leave the user with a white screen.
   return (
-    <QueryProvider>
-      <AuthProvider>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <AuthGate />
-          <StatusBar style="auto" />
-        </ThemeProvider>
-      </AuthProvider>
-    </QueryProvider>
+    <ErrorBoundary>
+      <QueryProvider>
+        <AuthProvider>
+          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <AuthGate />
+            <StatusBar style="auto" />
+          </ThemeProvider>
+        </AuthProvider>
+      </QueryProvider>
+    </ErrorBoundary>
   );
 }

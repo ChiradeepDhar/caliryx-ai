@@ -186,3 +186,61 @@ The app is ~30% complete. Signup → email OTP → onboarding (14 screens after 
 **Next step (one thing only):** Verify the full signup → OTP → onboarding → goal save chain end-to-end on-device against the freshly-migrated Supabase; then decide whether the next build target is cuisine-preference-aware search ranking or the home dashboard.
 
 ---
+
+---
+
+## Checkpoint — 2026-04-24 (session close)
+
+**Worked on:** Email OTP verification end-to-end + username prompt + 8 expanded Q&A screens + memory architecture rescue + GitHub push.
+
+**Shipped:**
+- `verify.tsx` 8-digit OTP (auto-focus, auto-submit, 60s resend, flex boxes for iPhone mini)
+- `sign-up.tsx` no emailRedirectTo, routes to `/verify?email=`
+- `sign-in.tsx` catches "Email not confirmed" → `/verify`
+- `lib/auth.tsx` adds `verifySignupOtp` + `resendSignupOtp`
+- `name.tsx` + 8 Q&A screens (meals-per-day, cuisine, cooking-time, eat-out, workout-frequency, sleep, stress, biggest-challenge)
+- `components/question-screen.tsx` shared generic card picker
+- `goal.tsx` spread-guarded skip-safe persistence of all optional fields
+- `supabase/migrations/0009_onboarding_qa.sql` (8 nullable CHECK-enum columns)
+- `types/database.ts` + `lib/stores/onboarding.ts` expanded
+- `CLAUDE.md`, `.claudeignore`, `.claude/settings.json`, `.claude/session-log.md`, 5 hyphen-named shortcut command files
+- `## Session shortcuts` section added to CLAUDE.md
+- Pushed to GitHub as commit `9f787a3` on `origin/main`
+
+**Decisions in effect:** OTP 8-digit locked to Supabase default; skip-safe spread-guarded writes; auto-advance card pickers; Windows NTFS rejects `:` in filenames (use hyphens); `.claude/worktrees/` gitignored.
+
+**Bugs fixed:** 6→8 digit OTP mismatch; Windows colon-filename coalesce into empty `project` file; sign-in dead-end for unverified users.
+
+**Blockers:** Run `supabase db push`; confirm email template uses `{{ .Token }}`; restart Metro with `-c`.
+
+**Next step:** End-to-end on-device verification of signup → OTP → onboarding → goal-save against freshly-migrated Supabase.
+
+---
+
+## Checkpoint — 2026-04-24 (session 2: hardening + Progress tab)
+
+**Worked on:** Production-grade security pass + Progress tab build-out.
+
+**Shipped — security pass:**
+- `lib/supabase.ts` — fail-loud env validation; rejects `service_role` JWT in anon slot; adds `x-client-info` header
+- `lib/validation/schemas.ts` — zod schemas for custom food, food log, profile update, measurement; enum parity with DB CHECKs; `.strict()` on profile; `formatZodError` helper
+- Wired `.parse()` into `useCreateFood`, `useLogFood`, `useUpdateProfile`, onboarding seed measurement
+- `components/error-boundary.tsx` — class boundary, resettable, hides stack in prod, Sentry hook ready → wraps app outermost in `app/_layout.tsx`
+- `.claude/security-audit.md` — 6 findings (1 HIGH: profiles world-readable; 2 MED: storage codification + foods source leak; 2 LOW + 1 INFO); remediation drafts for 0010_profiles_privacy + storage policies
+
+**Shipped — Progress tab:**
+- `lib/measurements.ts` — `useMeasurements` / `useFirstMeasurement` / `useLatestMeasurement` / `useAddMeasurement` / `useDeleteMeasurement`; `weightSeries` helper
+- `components/weight-chart.tsx` — pure-RN sparkline, tappable dots + bubble, no SVG / chart deps
+- `app/measurement/_layout.tsx` + `app/measurement/add.tsx` — modal form with weight + body-fat + 5 tape fields + notes, zod validation, iOS Done bar
+- `app/(tabs)/progress.tsx` — rewrote from 16-line placeholder: stats strip (current / start / delta kg + %), goal-aware tone colouring, chart, history list with long-press delete, empty state, pull-to-refresh, focus-refetch
+- `app/_layout.tsx` — registered `measurement` modal group
+
+**Decisions in effect (new):** Fail-loud env validation (no placeholder fallbacks); zod on every write path; class ErrorBoundary at outermost layer with prod stack-trace redaction; pure-RN View-based chart (no SVG dep); measurement schema's realistic bounds (20-500 kg, 0-80% BF) are the anchor for Progress chart integrity.
+
+**Bugs / regressions:** None. All changes additive.
+
+**Verification:** `npm run lint` clean · `npx tsc --noEmit` clean (exit 0).
+
+**Blockers:** Existing: run migration 0009 + email template + Metro `-c`. New: user needs to test Progress tab on-device (add measurement, check chart, delete).
+
+**Next step (prioritised):** 1) commit + push; 2) Workouts tab (largest unbuilt feature, schema ready); 3) migration `0010_profiles_privacy.sql` to close the HIGH security finding before social ships.
