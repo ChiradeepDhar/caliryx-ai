@@ -30,7 +30,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MilestoneBanner } from '@/components/milestone-banner';
+import { StreakBadge } from '@/components/streak-badge';
+import { TrendCard } from '@/components/trend-card';
 import { WeightChart, type ChartPoint } from '@/components/weight-chart';
+import { weeklyCalorieBalance } from '@/lib/analytics/nutrition-trends';
+import {
+  detectWeightMilestones,
+  weightTrend,
+} from '@/lib/analytics/progress-trends';
+import { useFoodLogsRange } from '@/lib/foods';
 import {
   useDeleteMeasurement,
   useFirstMeasurement,
@@ -47,6 +56,8 @@ export default function ProgressScreen() {
   const first = useFirstMeasurement();
   const latest = useLatestMeasurement();
   const deleteMutation = useDeleteMeasurement();
+  // 14-day food log window for streak badge + calorie-context card.
+  const range = useFoodLogsRange(14);
 
   // When the Progress tab regains focus (e.g. after the Add modal dismisses),
   // refetch so the new row appears without the user reloading. Cheap query;
@@ -56,8 +67,11 @@ export default function ProgressScreen() {
       measurements.refetch();
       first.refetch();
       latest.refetch();
-      // measurements / first / latest are stable react-query objects; we
-      // intentionally re-run on every focus even if deps technically unchanged.
+      // Also nudge the food-log range — streak + correlation cards stay in
+      // sync when the user logs a meal in one tab and comes back here.
+      range.refetch();
+      // measurements / first / latest / range are stable react-query objects;
+      // we intentionally re-run on every focus even if deps technically unchanged.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -66,6 +80,40 @@ export default function ProgressScreen() {
     const series = weightSeries(measurements.data);
     return series.map((s) => ({ at: s.at, value: s.weightKg }));
   }, [measurements.data]);
+
+  // Weight trend (14-day linear regression slope, kg/day). Powers the pace
+  // card below and feeds the cross-correlation copy on the calorie card.
+  const trend = useMemo(
+    () => weightTrend(measurements.data, 14),
+    [measurements.data],
+  );
+
+  // Calorie balance over the last 7 days vs. the user's daily goal. Feeds
+  // the "your eating → your weight" correlation card.
+  const balance = useMemo(
+    () => weeklyCalorieBalance(range.data ?? [], profile?.daily_calorie_goal ?? null, 7),
+    [range.data, profile?.daily_calorie_goal],
+  );
+
+  // Weight-based milestones (first kg lost, every 2 kg, goal reached). We
+  // don't have a target_weight column yet, so `goal_reached` won't fire
+  // without it — the other thresholds still work from start-vs-latest.
+  const milestones = useMemo(
+    () =>
+      detectWeightMilestones({
+        firstKg: first.data?.weight_kg ?? null,
+        firstAt: first.data?.measured_at ? new Date(first.data.measured_at) : null,
+        latestKg: latest.data?.weight_kg ?? null,
+        latestAt: latest.data?.measured_at
+          ? new Date(latest.data.measured_at)
+          : null,
+        // No target weight column yet — leave undefined so goal_reached is
+        // skipped. Every_2kg + first_kg_lost/gained still evaluate correctly.
+        targetKg: null,
+        goal: profile?.goal ?? null,
+      }),
+    [first.data, latest.data, profile?.goal],
+  );
 
   const loading =
     measurements.isLoading || first.isLoading || latest.isLoading;
@@ -102,10 +150,16 @@ export default function ProgressScreen() {
               measurements.refetch();
               first.refetch();
               latest.refetch();
+              range.refetch();
             }}
           />
         }>
         <Text style={styles.title}>Progress</Text>
+
+        {/* Streak badge sits above stats — Progress shares the same retention
+            hook as Nutrition. Identical number across tabs reinforces the
+            "this is my streak" identity. */}
+        <StreakBadge logs={range.data ?? []} />
 
         {loading ? (
           <View style={styles.loading}>
@@ -120,6 +174,30 @@ export default function ProgressScreen() {
               start={first.data}
               goal={profile?.goal ?? null}
             />
+
+            {/* Pace card — only meaningful once we have enough weight data
+                for a regression. When slope is unknown the card hides
+                entirely rather than showing filler copy. */}
+            <PaceCard
+              slopeKgPerDay={trend.slopeKgPerDay}
+              goal={profile?.goal ?? null}
+            />
+
+            {/* Cross-correlation: calorie balance → weight trend. This is the
+                core insight users are paying for — the product mapping what
+                they eat to what their body does. */}
+            <CalorieContextCard
+              calorieBalance={balance}
+              slopeKgPerDay={trend.slopeKgPerDay}
+              goal={profile?.goal ?? null}
+            />
+
+            {/* Weight milestones — celebrate crossings. Each renders as a
+                separate banner keyed by threshold so dismissals persist. */}
+            {milestones.map((m) => (
+              <WeightMilestoneBanner key={milestoneKeyOf(m)} milestone={m} />
+            ))}
+
             {chartPoints.length > 1 ? (
               <View style={styles.card}>
                 <WeightChart points={chartPoints} label="Weight (kg) over time" />
@@ -311,6 +389,183 @@ function EmptyState() {
       </Text>
     </View>
   );
+}
+
+/**
+ * Pace card — describes the user's current weight trajectory as a weekly
+ * rate. We show kg/week (not per-day) because it's the number people
+ * actually quote to each other, and because sub-day precision overstates
+ * the signal in noisy daily data.
+ *
+ * Hidden entirely when there aren't enough data points yet (trend.slope
+ * is null). Tone follows goal alignment: green when slope carries the
+ * right sign, amber when it reverses.
+ */
+function PaceCard({
+  slopeKgPerDay,
+  goal,
+}: {
+  slopeKgPerDay: number | null;
+  goal: 'lose' | 'maintain' | 'gain' | null;
+}) {
+  if (slopeKgPerDay == null) return null;
+  const kgPerWeek = slopeKgPerDay * 7;
+  // Clamp the noise floor — anything under 50 g/week is effectively flat.
+  const isFlat = Math.abs(kgPerWeek) < 0.05;
+
+  let tone: 'positive' | 'warning' | 'neutral' = 'neutral';
+  let hint = '';
+  if (goal === 'lose') {
+    tone = kgPerWeek < -0.05 ? 'positive' : kgPerWeek > 0.05 ? 'warning' : 'neutral';
+    hint =
+      tone === 'positive'
+        ? 'Trending down — goal-aligned.'
+        : tone === 'warning'
+          ? 'Trending up — check this week\u2019s intake.'
+          : 'Flat over the last 2 weeks.';
+  } else if (goal === 'gain') {
+    tone = kgPerWeek > 0.05 ? 'positive' : kgPerWeek < -0.05 ? 'warning' : 'neutral';
+    hint =
+      tone === 'positive'
+        ? 'Trending up — goal-aligned.'
+        : tone === 'warning'
+          ? 'Trending down — check intake + training load.'
+          : 'Flat over the last 2 weeks.';
+  } else if (goal === 'maintain') {
+    tone = isFlat ? 'positive' : 'warning';
+    hint = isFlat ? 'Holding steady — nice.' : 'Drifting — time to re-anchor.';
+  }
+
+  const sign = kgPerWeek > 0 ? '+' : kgPerWeek < 0 ? '−' : '';
+  const magnitude = Math.abs(kgPerWeek).toFixed(2);
+  const value = isFlat ? '\u2248 0 kg/week' : `${sign}${magnitude} kg/week`;
+  return <TrendCard label="14-day pace" value={value} hint={hint} tone={tone} />;
+}
+
+/**
+ * Cross-correlation card — bridges Nutrition and Progress. Correlates the
+ * user's 7-day calorie balance with their 14-day weight trend, and phrases
+ * the relationship in plain English. This is the insight users are paying
+ * for: "what I eat ↔ what happens to my body."
+ *
+ * Shown only when BOTH signals are available (at least a calorie goal and
+ * at least 2 weight points). Otherwise the card is hidden rather than
+ * showing half-truths.
+ */
+function CalorieContextCard({
+  calorieBalance,
+  slopeKgPerDay,
+  goal,
+}: {
+  calorieBalance: number | null;
+  slopeKgPerDay: number | null;
+  goal: 'lose' | 'maintain' | 'gain' | null;
+}) {
+  if (calorieBalance == null || slopeKgPerDay == null) return null;
+
+  const balanceAbs = Math.abs(calorieBalance);
+  const balanceSign = calorieBalance > 0 ? 'over' : calorieBalance < 0 ? 'under' : 'at';
+  const kgPerWeek = slopeKgPerDay * 7;
+
+  // Tone: the pair is "consistent" when calorie balance direction matches
+  // weight direction AND both point at the goal. Mismatches are neutral-
+  // informative, not warnings, because the lag between eating and scale is
+  // real and multi-day.
+  let tone: 'positive' | 'warning' | 'neutral' = 'neutral';
+  if (goal === 'lose' && calorieBalance < -50 && kgPerWeek < 0) tone = 'positive';
+  else if (goal === 'lose' && calorieBalance > 200 && kgPerWeek > 0) tone = 'warning';
+  else if (goal === 'gain' && calorieBalance > 50 && kgPerWeek > 0) tone = 'positive';
+  else if (goal === 'gain' && calorieBalance < -200 && kgPerWeek < 0) tone = 'warning';
+
+  const balanceText =
+    balanceAbs < 30
+      ? 'at your calorie goal'
+      : `${balanceAbs.toLocaleString()} kcal/day ${balanceSign} goal`;
+  const weightText =
+    Math.abs(kgPerWeek) < 0.05
+      ? 'your weight is flat'
+      : `weight is ${kgPerWeek < 0 ? 'down' : 'up'} ${Math.abs(kgPerWeek).toFixed(
+          2,
+        )} kg/week`;
+  const value = `You're ${balanceText}; ${weightText}.`;
+  const hint =
+    tone === 'positive'
+      ? 'Your eating is showing up on the scale the right way.'
+      : tone === 'warning'
+        ? 'Intake is outpacing your goal direction — tweak portion or frequency.'
+        : 'Small mismatches are normal; give it another week before adjusting.';
+  return <TrendCard label="This week" value={value} hint={hint} tone={tone} />;
+}
+
+/**
+ * Weight-milestone banner. Thin wrapper that maps the typed milestone
+ * record to its UI copy + persistent dismissal key. Keeping the mapping in
+ * one place means adding a new milestone type is a single-file change.
+ */
+function WeightMilestoneBanner({
+  milestone,
+}: {
+  milestone: ReturnType<typeof detectWeightMilestones>[number];
+}) {
+  const key = milestoneKeyOf(milestone);
+  const copy = milestoneCopy(milestone);
+  return (
+    <MilestoneBanner
+      milestoneKey={key}
+      title={copy.title}
+      body={copy.body}
+      eligible
+    />
+  );
+}
+
+function milestoneKeyOf(
+  m: ReturnType<typeof detectWeightMilestones>[number],
+): string {
+  switch (m.kind) {
+    case 'first_weigh_in':
+      return 'weight_first_weigh_in';
+    case 'first_kg_lost':
+      return 'weight_first_kg_lost';
+    case 'first_kg_gained':
+      return 'weight_first_kg_gained';
+    case 'every_2kg':
+      return `weight_every_2kg_${m.threshold}`;
+    case 'goal_reached':
+      return 'weight_goal_reached';
+  }
+}
+
+function milestoneCopy(
+  m: ReturnType<typeof detectWeightMilestones>[number],
+): { title: string; body: string } {
+  switch (m.kind) {
+    case 'first_weigh_in':
+      return {
+        title: 'First weigh-in logged!',
+        body: 'Great — from here every entry builds your trend.',
+      };
+    case 'first_kg_lost':
+      return {
+        title: 'First kilo down!',
+        body: 'A kilo gone is a real signal. Keep doing what\u2019s working.',
+      };
+    case 'first_kg_gained':
+      return {
+        title: 'First kilo up!',
+        body: 'Your training and nutrition are compounding. Nice.',
+      };
+    case 'every_2kg':
+      return {
+        title: `${m.threshold} kg toward your goal!`,
+        body: 'Every 2 kg is a meaningful step — saving the moment here.',
+      };
+    case 'goal_reached':
+      return {
+        title: 'Goal weight reached!',
+        body: 'The hard part now is holding it. You\u2019ve got this.',
+      };
+  }
 }
 
 const styles = StyleSheet.create({

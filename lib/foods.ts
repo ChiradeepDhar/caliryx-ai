@@ -85,6 +85,11 @@ export const foodKeys = {
   byBarcode: (barcode: string) => ['foods', 'barcode', barcode] as const,
   logsForDay: (userId: string | undefined, date: string) =>
     ['foodLogs', userId, date] as const,
+  // Window of recent logs (last N days, inclusive of today). Keyed by the
+  // window size AND the anchor date so the cache entry rolls correctly at
+  // midnight without the previous day's totals ghosting into the new key.
+  logsForRange: (userId: string | undefined, days: number, anchorDay: string) =>
+    ['foodLogs', 'range', userId, days, anchorDay] as const,
 };
 
 // ---------- Helpers ----------------------------------------------------------
@@ -284,6 +289,55 @@ export function useDailyFoodLogs(date: string = todayIso()) {
 }
 
 /**
+ * Returns the user's food_log rows for the last `days` days (inclusive of
+ * today), each joined with its food catalog entry. Oldest → newest within
+ * each day; days themselves are NOT pre-grouped — callers do that. Used by
+ * the streak/nutrition-trend analytics on Nutrition + Progress + Home.
+ *
+ * Window sizing rationale:
+ *   - 14 days covers every streak threshold we care about short of the
+ *     30-day milestone (and the 30-day banner only fires if the user is
+ *     active enough that we'll have more data in-flight anyway).
+ *   - At user scale (≤ ~25 rows/day) this is ~350 rows at the upper bound,
+ *     a few kB over the wire. Cheap.
+ *
+ * Anchor-day key rollover:
+ *   The cache key includes today's `todayIso()` so yesterday's cache entry
+ *   doesn't serve a 1-day-stale "last 14 days" window to the first midnight-
+ *   crossing pull.
+ */
+export function useFoodLogsRange(days: number = 14) {
+  const { user } = useAuth();
+  const anchor = todayIso();
+  return useQuery<FoodLogWithFood[]>({
+    queryKey: foodKeys.logsForRange(user?.id, days, anchor),
+    enabled: !!user?.id,
+    queryFn: async () => {
+      // Compute the lower bound in the device's local timezone so "last 14
+      // days" matches what the user sees on their calendar.
+      const lowerDate = new Date();
+      lowerDate.setDate(lowerDate.getDate() - (days - 1));
+      const y = lowerDate.getFullYear();
+      const m = `${lowerDate.getMonth() + 1}`.padStart(2, '0');
+      const d = `${lowerDate.getDate()}`.padStart(2, '0');
+      const lower = `${y}-${m}-${d}`;
+      const { data, error } = await supabase
+        .from('food_logs')
+        .select('*, food:foods(*)')
+        .gte('log_date', lower)
+        .lte('log_date', anchor)
+        .order('log_date', { ascending: true })
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      return (data ?? []).map((r) => ({
+        ...(r as FoodLog),
+        food: (r as unknown as { food: Food }).food,
+      }));
+    },
+  });
+}
+
+/**
  * Insert a food_log row. Callers supply food_id + meal_type + servings; we
  * fill user_id and log_date automatically.
  */
@@ -322,6 +376,9 @@ export function useLogFood() {
         queryKey: foodKeys.logsForDay(user?.id, row.log_date),
       });
       queryClient.invalidateQueries({ queryKey: foodKeys.recents(user?.id) });
+      // Streak + weekly-trend cards read from a rolling range cache; the new
+      // row affects them too. Invalidate broadly — cheap query.
+      queryClient.invalidateQueries({ queryKey: ['foodLogs', 'range'] });
     },
   });
 }
@@ -438,6 +495,7 @@ export function useDeleteFoodLog() {
         queryKey: foodKeys.logsForDay(user?.id, vars.log_date),
       });
       queryClient.invalidateQueries({ queryKey: foodKeys.recents(user?.id) });
+      queryClient.invalidateQueries({ queryKey: ['foodLogs', 'range'] });
     },
   });
 }

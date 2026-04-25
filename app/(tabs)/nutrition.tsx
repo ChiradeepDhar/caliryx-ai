@@ -11,11 +11,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MilestoneBanner } from '@/components/milestone-banner';
+import { StreakBadge } from '@/components/streak-badge';
+import { TrendCard } from '@/components/trend-card';
+import {
+  reachedStreakMilestone,
+  loggingStreak,
+} from '@/lib/analytics/streaks';
+import { weeklySummary } from '@/lib/analytics/nutrition-trends';
 import {
   type FoodLogWithFood,
   type MealType,
   useDailyFoodLogs,
   useDeleteFoodLog,
+  useFoodLogsRange,
 } from '@/lib/foods';
 import {
   MEAL_LABEL,
@@ -39,6 +48,9 @@ import { useProfile } from '@/lib/profile';
 export default function NutritionScreen() {
   const { data: profile } = useProfile();
   const { data: logs, isLoading } = useDailyFoodLogs();
+  // 14-day window feeds both streak (just needs log_date) and weekly
+  // snapshot. One hook, two derived values.
+  const range = useFoodLogsRange(14);
 
   const grouped = useMemo<Record<MealType, FoodLogWithFood[]>>(() => {
     const out: Record<MealType, FoodLogWithFood[]> = {
@@ -60,6 +72,32 @@ export default function NutritionScreen() {
   const fatGoal = profile?.fat_goal_g ?? 0;
   const calPct = calGoal > 0 ? Math.min(100, (day.calories / calGoal) * 100) : 0;
 
+  // Weekly snapshot feeds the trend card. Uses the 7-day window specifically
+  // — the streak badge above needs the broader 14-day view, but the weekly
+  // card is about last-7-days behaviour. Memoise the empty-array fallback so
+  // downstream useMemos don't thrash on every render while `range.data` is
+  // still loading.
+  const rangeLogs = useMemo(() => range.data ?? [], [range.data]);
+  const weekly = useMemo(
+    () =>
+      weeklySummary(
+        rangeLogs,
+        {
+          calorieGoal: calGoal || null,
+          proteinG: proteinGoal || null,
+          carbsG: carbsGoal || null,
+          fatG: fatGoal || null,
+        },
+        7,
+      ),
+    [rangeLogs, calGoal, proteinGoal, carbsGoal, fatGoal],
+  );
+
+  // Which streak milestone did we just cross? Passed to MilestoneBanner so
+  // it can decide whether to render given dismissal state.
+  const streakDays = useMemo(() => loggingStreak(rangeLogs), [rangeLogs]);
+  const hitMilestone = useMemo(() => reachedStreakMilestone(streakDays), [streakDays]);
+
   const openAdd = (meal: MealType) => {
     router.push({ pathname: '/food/search', params: { meal } });
   };
@@ -68,6 +106,21 @@ export default function NutritionScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.h1}>Today</Text>
+
+        {/* Streak first — it's the retention hook. Only renders if the user
+            has a non-zero streak; otherwise empty-state prompt appears. */}
+        <StreakBadge logs={rangeLogs} />
+
+        {/* Milestone banner sits just below the streak badge so the
+            celebration reads as context for the number above it. */}
+        {hitMilestone ? (
+          <MilestoneBanner
+            milestoneKey={`streak_${hitMilestone}`}
+            title={`${hitMilestone}-day streak unlocked!`}
+            body={`You've logged on ${hitMilestone} consecutive days. Keep it rolling.`}
+            eligible
+          />
+        ) : null}
 
         <View style={styles.card}>
           <Text style={styles.cardLabel}>Calories</Text>
@@ -90,6 +143,19 @@ export default function NutritionScreen() {
           </View>
         </View>
 
+        {/* Weekly snapshot: avg calories + adherence. Hidden entirely when
+            there's nothing to show (zero logs in window or no calorie goal).
+            Waiting until users have at least 2 days of data prevents a
+            meaningless "0 kcal / day" for new accounts. */}
+        <WeeklySnapshot
+          avgCalories={weekly.avgCalories}
+          calorieBalance={weekly.calorieBalance}
+          adherence={weekly.adherence}
+          macros={weekly.macros}
+          daysLogged={weekly.daysLogged}
+          goal={profile?.goal ?? null}
+        />
+
         {isLoading ? (
           <View style={styles.empty}>
             <ActivityIndicator />
@@ -107,6 +173,86 @@ export default function NutritionScreen() {
         )}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/**
+ * The weekly snapshot card. Three conditional tones:
+ *   - loading: no data yet (initial mount)
+ *   - positive: last-7 avg is moving toward goal, or adherence is high
+ *   - warning: calories well above goal, or adherence < 50%
+ *   - neutral: healthy default, no strong signal either way
+ */
+function WeeklySnapshot({
+  avgCalories,
+  calorieBalance,
+  adherence,
+  macros,
+  daysLogged,
+  goal,
+}: {
+  avgCalories: number | null;
+  calorieBalance: number | null;
+  adherence: number;
+  macros: { protein: number | null; carbs: number | null; fat: number | null };
+  daysLogged: number;
+  goal: 'lose' | 'maintain' | 'gain' | null;
+}) {
+  // Require ≥ 2 days logged before showing — 1-day "average" is noise.
+  if (daysLogged < 2) return null;
+
+  // Headline value: avg calories with ± goal delta when available.
+  let value = avgCalories != null ? `${avgCalories.toLocaleString()} kcal/day` : '—';
+  let tone: 'positive' | 'warning' | 'neutral' = 'neutral';
+  let hint = `Logged ${daysLogged}/7 days`;
+
+  if (calorieBalance != null) {
+    const abs = Math.abs(calorieBalance);
+    const sign = calorieBalance > 0 ? '+' : '−';
+    value = `${avgCalories?.toLocaleString() ?? '—'} kcal (${sign}${abs.toLocaleString()} vs goal)`;
+    // Goal-aware tone:
+    //  - 'lose' + under goal      → positive
+    //  - 'lose' + over goal > 200 → warning (rough daily noise floor)
+    //  - 'gain' + over goal       → positive
+    //  - 'gain' + under goal > 200 → warning
+    if (goal === 'lose') {
+      if (calorieBalance <= -50) tone = 'positive';
+      else if (calorieBalance >= 200) tone = 'warning';
+    } else if (goal === 'gain') {
+      if (calorieBalance >= 50) tone = 'positive';
+      else if (calorieBalance <= -200) tone = 'warning';
+    }
+    hint =
+      `Logged ${daysLogged}/7 days` +
+      (tone === 'positive'
+        ? ' · on track for your goal.'
+        : tone === 'warning'
+          ? ' · trending away from goal.'
+          : '');
+  }
+
+  // Macro adherence line: "Hit protein 5/7 days"
+  const proteinHitDays =
+    macros.protein != null ? Math.round(macros.protein * 7) : null;
+  const macroHint =
+    proteinHitDays != null && proteinHitDays > 0
+      ? `Hit your protein goal ${proteinHitDays}/7 days.`
+      : undefined;
+
+  return (
+    <>
+      <TrendCard label="Weekly average" value={value} hint={hint} tone={tone} />
+      {macroHint ? (
+        <TrendCard label="Protein adherence" value={macroHint} tone="neutral" />
+      ) : null}
+      {adherence < 0.5 ? (
+        <TrendCard
+          label="Consistency"
+          value={`${Math.round(adherence * 100)}% — log more often for sharper insights`}
+          tone="warning"
+        />
+      ) : null}
+    </>
   );
 }
 

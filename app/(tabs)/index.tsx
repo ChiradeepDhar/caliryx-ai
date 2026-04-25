@@ -3,8 +3,9 @@ import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CompactStreakBadge } from '@/components/streak-badge';
 import { useAuth } from '@/lib/auth';
-import { useDailyFoodLogs } from '@/lib/foods';
+import { useDailyFoodLogs, useFoodLogsRange } from '@/lib/foods';
 import { MEAL_LABEL, macrosForLog, totalsForDay } from '@/lib/nutrition/totals';
 import { useProfile } from '@/lib/profile';
 
@@ -12,6 +13,10 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const { data: profile } = useProfile();
   const { data: logs } = useDailyFoodLogs();
+  // Range data drives the compact streak pill at the top. 14 days is the
+  // same window the Nutrition + Progress tabs use, so the number stays
+  // consistent across surfaces.
+  const { data: rangeLogs } = useFoodLogsRange(14);
 
   const today = new Date().toLocaleDateString(undefined, {
     weekday: 'long',
@@ -40,7 +45,12 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.date}>{today}</Text>
-        <Text style={styles.greeting}>Hi {firstName ?? 'there'} 👋</Text>
+        <View style={styles.greetingRow}>
+          <Text style={styles.greeting}>Hi {firstName ?? 'there'} 👋</Text>
+          {/* Compact streak pill hides itself when streak is 0, so no layout
+              shift for brand-new users. */}
+          <CompactStreakBadge logs={rangeLogs ?? []} />
+        </View>
 
         <View style={styles.card}>
           <Text style={styles.cardLabel}>Calories today</Text>
@@ -142,7 +152,14 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#fff' },
   container: { padding: 20, gap: 14 },
   date: { fontSize: 13, color: '#6b7280', marginBottom: -6 },
-  greeting: { fontSize: 28, fontWeight: '700', marginBottom: 8 },
+  greetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 8,
+  },
+  greeting: { fontSize: 28, fontWeight: '700', flexShrink: 1 },
   card: {
     backgroundColor: '#f9fafb',
     borderRadius: 16,
