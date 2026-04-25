@@ -257,6 +257,129 @@ export const measurementSchema = z
 
 export type MeasurementInput = z.infer<typeof measurementSchema>;
 
+// ---------- Exercise / workout (Phase 2b.4) -------------------------------
+//
+// Shared write paths:
+//   - custom-exercise form inserts into public.exercises with created_by = uid
+//   - start-workout inserts into public.workouts
+//   - add-set inserts into public.workout_sets
+// The CHECK constraints on `exercises.category` and the numeric ranges on
+// sets are mirrored here so we fail fast with a friendly error instead of
+// letting PostgREST reject with an opaque 400.
+
+export const exerciseCategorySchema = z.enum([
+  'strength',
+  'cardio',
+  'mobility',
+  'sport',
+  'other',
+]);
+
+/** Muscle-group vocabulary used by both the seed (0010) and custom forms.
+ *  Keep the two in lock-step — adding a new group here is a no-op, but the
+ *  UI filter list should display it. Open-ended validation (any string) is
+ *  fine because muscle_groups is a text[] with no CHECK, but restricting to
+ *  a vocabulary keeps the filter pill set tidy. */
+export const muscleGroupSchema = z.enum([
+  'chest',
+  'back',
+  'shoulders',
+  'arms',
+  'biceps',
+  'triceps',
+  'core',
+  'legs',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'full_body',
+  'cardio',
+]);
+
+export const customExerciseSchema = z.object({
+  name: boundedString(2, 80, 'Name'),
+  category: exerciseCategorySchema,
+  muscle_groups: z
+    .array(muscleGroupSchema)
+    .max(6, 'Up to 6 muscle groups')
+    // Allow empty: user may not want to tag groups. Default keeps DB NOT
+    // NULL constraint happy (column defaults to '{}' anyway).
+    .default([]),
+  equipment: optionalBoundedString(40, 'Equipment'),
+  instructions: optionalBoundedString(1000, 'Instructions'),
+});
+
+export type CustomExerciseInput = z.infer<typeof customExerciseSchema>;
+
+export const workoutSchema = z.object({
+  name: boundedString(1, 80, 'Name'),
+  notes: optionalBoundedString(500, 'Notes'),
+  // started_at / ended_at default to server now(); callers only supply
+  // them when editing a past workout. Both optional here.
+  started_at: isoDateSchema.optional(),
+  ended_at: isoDateSchema.nullable().optional(),
+});
+
+export type WorkoutInput = z.infer<typeof workoutSchema>;
+
+/**
+ * A single set. Every metric is optional — a strength set usually has
+ * reps + weight_kg, a cardio set has duration_s + distance_m, a plank has
+ * duration_s only. We refine that at least one metric is present, else a
+ * set carries no signal.
+ *
+ * Bounds:
+ *   - reps ≤ 999      (anyone doing 1000 reps in one set is fat-fingering)
+ *   - weight_kg ≤ 1000 (world deadlift record is ~500 kg; 1000 is safe ceiling)
+ *   - duration_s ≤ 86_400 (24h — an ultra-endurance upper bound)
+ *   - distance_m ≤ 1_000_000 (1000 km — similar envelope)
+ *   - rpe: 0–10, one decimal allowed (6.5 = "hard but 3 reps left")
+ */
+export const workoutSetSchema = z
+  .object({
+    exercise_id: z.string().uuid('Invalid exercise reference'),
+    set_index: z
+      .number({ error: 'set_index must be a number' })
+      .int('set_index must be an integer')
+      .min(1, 'set_index starts at 1')
+      .max(50, 'set_index cannot exceed 50'),
+    reps: z
+      .number()
+      .int('Reps must be a whole number')
+      .min(0, 'Reps cannot be negative')
+      .max(999, 'Reps cap is 999')
+      .nullable()
+      .optional(),
+    weight_kg: nonNegNumber(1000, 'Weight').nullable().optional(),
+    duration_s: z
+      .number()
+      .int('Duration must be whole seconds')
+      .min(0, 'Duration cannot be negative')
+      .max(86_400, 'Duration cap is 24h')
+      .nullable()
+      .optional(),
+    distance_m: nonNegNumber(1_000_000, 'Distance').nullable().optional(),
+    rpe: z
+      .number()
+      .min(0, 'RPE ranges 0–10')
+      .max(10, 'RPE ranges 0–10')
+      .nullable()
+      .optional(),
+    notes: optionalBoundedString(200, 'Notes'),
+  })
+  .strict()
+  .refine(
+    (s) =>
+      s.reps != null ||
+      s.weight_kg != null ||
+      s.duration_s != null ||
+      s.distance_m != null,
+    'Enter at least one value (reps, weight, duration, or distance)',
+  );
+
+export type WorkoutSetInput = z.infer<typeof workoutSetSchema>;
+
 // ---------- Helper: user-friendly error formatting -----------------------
 
 /**

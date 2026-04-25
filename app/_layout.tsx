@@ -66,6 +66,13 @@ function AuthGate() {
         name="measurement"
         options={{ headerShown: false, presentation: 'modal' }}
       />
+      {/* Workout-logging modal (Workouts tab → Start/Resume). Houses the
+          live session, exercise picker, custom-exercise form, and the
+          read-only post-workout details view. */}
+      <Stack.Screen
+        name="workout"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }

@@ -244,3 +244,53 @@ The app is ~30% complete. Signup → email OTP → onboarding (14 screens after 
 **Blockers:** Existing: run migration 0009 + email template + Metro `-c`. New: user needs to test Progress tab on-device (add measurement, check chart, delete).
 
 **Next step (prioritised):** 1) commit + push; 2) Workouts tab (largest unbuilt feature, schema ready); 3) migration `0010_profiles_privacy.sql` to close the HIGH security finding before social ships.
+
+---
+
+## Checkpoint — 2026-04-25 (session 3: Progress+Nutrition cross-correlation + retention hooks)
+
+**Worked on:** Before Workouts, landed the four retention hooks the user asked for: Streak, Weekly correlation, Pace, Milestones — all cross-surfaced between Progress and Nutrition.
+
+**Shipped — analytics (pure functions, no I/O):**
+- `lib/analytics/streaks.ts` — `loggingStreak` (consecutive-day walk with yesterday-grace), `bestStreak`, `streakAtRisk`, `STREAK_MILESTONES` + `reachedStreakMilestone`
+- `lib/analytics/nutrition-trends.ts` — `dailyTotalsWithinWindow`, `weeklyCalorieAverage`, `weeklyCalorieBalance`, `adherencePct`, `macroAdherence` (80% threshold), `weeklySummary` one-shot
+- `lib/analytics/progress-trends.ts` — `toWeightPoints`, `pointsWithinWindow` (with min-points fallback), `weightSlopeKgPerDay` (OLS with numerically-stable t₀ offset), `weightTrend`, `paceEstimate` (eta/already/stalled/unknown), `detectWeightMilestones`
+
+**Shipped — data layer:**
+- `lib/foods.ts` — added `useFoodLogsRange(days=14)` with anchor-day cache key to roll at midnight; `foodKeys.logsForRange`; range invalidation added to `useLogFood` + `useDeleteFoodLog` `onSuccess`
+
+**Shipped — UI primitives:**
+- `components/streak-badge.tsx` — `StreakBadge` (full row, at-risk amber) + `CompactStreakBadge` (header pill, hides at 0). Alert.alert popover on tap shows best-streak
+- `components/trend-card.tsx` — generic label/value/hint with `positive | warning | neutral | loading` tones + left-border accent
+- `components/milestone-banner.tsx` — SecureStore-persisted dismissal keyed `milestone:<user_id>:<key>`; fail-open if SecureStore unavailable; optimistic dismissal
+
+**Shipped — wiring:**
+- `app/(tabs)/index.tsx` — `CompactStreakBadge` next to greeting (hides on 0); new `greetingRow` flex style
+- `app/(tabs)/nutrition.tsx` — full `StreakBadge`, streak-milestone banner, `WeeklySnapshot` sub-component (avg cal ± goal delta, protein-adherence line, consistency warning under 50%); memoised `rangeLogs` to fix useMemo dep-thrash
+- `app/(tabs)/progress.tsx` — full `StreakBadge`, `PaceCard` (kg/week with goal tone + noise floor at 50 g/week), `CalorieContextCard` bridging 7-day calorie balance ↔ 14-day weight slope in plain English, `WeightMilestoneBanner` list with local `milestoneKeyOf` + `milestoneCopy` helpers; `useFocusEffect` + `RefreshControl` also refetch the range
+
+**Decisions in effect (new):** Identical streak number across Home/Nutrition/Progress (retention identity); SecureStore for milestone dismissal over profile column (migration 0010 reserved for privacy fix); 14-day OLS window for weight trend (smooths hydration noise, reflects current trajectory); 80% macro-adherence threshold (realistic "hit" bar); Pace card intentionally shows rate not ETA because no `target_weight_kg` column yet; `paceEstimate` left in place for when target is added; all analytics are pure functions — zero new Supabase tables, zero new deps.
+
+**Flagged out-of-scope this session:** Postgres materialized view for weekly aggregates (defer until ≥2 months of user data); expo-notifications for streak-at-risk push (separate session); proactive Insights tab (prove in-place cards first).
+
+**Bugs / regressions:** None. 2 eslint dep warnings for `range.data ?? []` inline fallback → fixed by memoising `rangeLogs`. No runtime changes.
+
+**Verification:** `npm run lint` clean (0 warnings) · `npx tsc --noEmit` clean · `npx expo export --platform ios` produced 5.15 MB .hbc from 1565 modules.
+
+**Blockers:** Carried forward — migration 0010 + email template + Metro `-c`. New: on-device verification of the 4 hooks (8-step test plan handed back: fresh account → log one day → consecutive → skip → 7-day banner → dismissal persists → add second weigh-in → 2 kg milestone).
+
+**Next step:** On-device test + commit. Then either (a) Workouts tab (user's deferred priority) or (b) migration 0010_profiles_privacy if social tab is next.
+
+---
+
+## Checkpoint — 2026-04-25 (Session 4)
+
+**Done:** Phase 2b.4 (Workouts) UI shipped end-to-end. Tab rewrite (history list, amber resume banner, Start/Resume CTA, long-press delete). New modal group `app/workout/` with `_layout`, `session`, `exercise-picker`, `custom-exercise`, `details`. Zustand `workout-session` store carries picked-but-uncommitted exercises across picker → session, resets on End. Workout group registered in root `_layout.tsx`.
+
+**Files touched (8):** `app/(tabs)/workouts.tsx`, `app/workout/_layout.tsx`, `app/workout/session.tsx`, `app/workout/exercise-picker.tsx`, `app/workout/custom-exercise.tsx`, `app/workout/details.tsx`, `app/_layout.tsx`, `lib/stores/workout-session.ts`.
+
+**Decisions:** Per-category draft input shapes (strength: reps+kg+RPE; cardio: min+km; mobility: min+reps; sport: min). min→s and km→m conversion at save. Empty-workout auto-discard on End. Single-active-workout invariant enforced via active-check inside `useStartWorkout`. Notes always passed `null` from session form (no UI input yet); schema's transform yields `string|null`. Long-press to delete sets; tap-to-edit deferred.
+
+**Verified:** lint clean · tsc clean · `expo export --platform ios` bundles (5.23 MB hbc, 1572 modules).
+
+**Next:** Apply migration `0010_seed_exercises.sql` and renumber the privacy migration to 0011, then end-to-end test on device. Workout analytics (PRs, volume trend) deferred.
