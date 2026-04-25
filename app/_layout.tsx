@@ -73,6 +73,12 @@ function AuthGate() {
         name="workout"
         options={{ headerShown: false, presentation: 'modal' }}
       />
+      {/* Weekly recap modal (Home tab → "This week" banner). Hero-sized
+          card with a Share button that captures the view as PNG. */}
+      <Stack.Screen
+        name="recap"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }

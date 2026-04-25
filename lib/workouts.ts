@@ -67,6 +67,11 @@ export const workoutKeys = {
   // workout, used by the Workouts tab "Repeat last" button.
   lastExercises: (userId: string | undefined) =>
     ['workouts', 'last-exercises', userId] as const,
+  // Week-aggregate burn for the weekly recap card. weekKey is the ISO date
+  // of the week's Monday (YYYY-MM-DD) so the cache rolls naturally on
+  // Sunday → Monday and we can recap past weeks by passing an older key.
+  weekBurn: (userId: string | undefined, weekKey: string, weightKg: number | null) =>
+    ['workouts', 'week-burn', userId, weekKey, weightKg] as const,
 };
 
 // ---------- Reads -----------------------------------------------------------
@@ -217,6 +222,79 @@ export function useTodayBurn(weightKg: number | null | undefined) {
 
       // Group sets by workout id once so the per-workout estimator gets the
       // right slice without re-scanning the array N times.
+      const setsByWorkout = new Map<string, WorkoutSetWithExercise[]>();
+      for (const r of setsRaw ?? []) {
+        const cast = {
+          ...(r as WorkoutSet),
+          exercise: (r as unknown as { exercise: Exercise }).exercise,
+        };
+        const arr = setsByWorkout.get(cast.workout_id) ?? [];
+        arr.push(cast);
+        setsByWorkout.set(cast.workout_id, arr);
+      }
+
+      const total = completed.reduce((acc, w) => {
+        return acc + estimateWorkoutKcal(w, setsByWorkout.get(w.id) ?? [], weightKg ?? undefined);
+      }, 0);
+
+      return { kcal: total, workoutCount: completed.length };
+    },
+  });
+}
+
+/**
+ * Week-aggregated burn estimate for the weekly recap card.
+ *
+ * Mirrors `useTodayBurn` exactly but over a 7-day window (Mon → Sun in
+ * device-local time). Returns `{ kcal, workoutCount }` for the current
+ * week by default; pass an explicit `windowStart` to recap a past week.
+ *
+ * The cache key includes the Monday date so navigating to a previous-week
+ * recap doesn't poison the current-week cache.
+ */
+export function useWeekBurn(
+  weightKg: number | null | undefined,
+  windowStart?: Date,
+) {
+  const { user } = useAuth();
+  // Find this week's Monday (or use the explicit start). Keep the math in
+  // sync with `currentWeekWindow` in lib/analytics/weekly-recap.ts.
+  const start = windowStart ? new Date(windowStart) : (() => {
+    const d = new Date();
+    const dow = d.getDay();
+    const offsetToMon = dow === 0 ? -6 : 1 - dow;
+    d.setDate(d.getDate() + offsetToMon);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  })();
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  end.setHours(23, 59, 59, 999);
+
+  const weekKey = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+
+  return useQuery<{ kcal: number; workoutCount: number }>({
+    queryKey: workoutKeys.weekBurn(user?.id, weekKey, weightKg ?? null),
+    enabled: !!user?.id,
+    queryFn: async () => {
+      const { data: workoutsRaw, error: wErr } = await supabase
+        .from('workouts')
+        .select('*')
+        .gte('started_at', start.toISOString())
+        .lte('started_at', end.toISOString())
+        .not('ended_at', 'is', null);
+      if (wErr) throw wErr;
+
+      const completed = workoutsRaw ?? [];
+      if (completed.length === 0) return { kcal: 0, workoutCount: 0 };
+
+      const ids = completed.map((w) => w.id);
+      const { data: setsRaw, error: sErr } = await supabase
+        .from('workout_sets')
+        .select('*, exercise:exercises(*)')
+        .in('workout_id', ids);
+      if (sErr) throw sErr;
+
       const setsByWorkout = new Map<string, WorkoutSetWithExercise[]>();
       for (const r of setsRaw ?? []) {
         const cast = {

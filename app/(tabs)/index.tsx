@@ -5,12 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EnergyBalanceCard } from '@/components/energy-balance-card';
 import { CompactStreakBadge } from '@/components/streak-badge';
+import { WeeklyRecapBanner } from '@/components/weekly-recap-card';
+import { buildWeeklyRecap } from '@/lib/analytics/weekly-recap';
 import { useAuth } from '@/lib/auth';
 import { useDailyFoodLogs, useFoodLogsRange } from '@/lib/foods';
-import { useLatestMeasurement } from '@/lib/measurements';
+import { useLatestMeasurement, useMeasurements } from '@/lib/measurements';
 import { MEAL_LABEL, macrosForLog, totalsForDay } from '@/lib/nutrition/totals';
 import { useProfile } from '@/lib/profile';
-import { useTodayBurn } from '@/lib/workouts';
+import { useTodayBurn, useWeekBurn, useWorkouts } from '@/lib/workouts';
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -47,6 +49,24 @@ export default function HomeScreen() {
   const { data: latestMeasurement } = useLatestMeasurement();
   const { data: burn } = useTodayBurn(latestMeasurement?.weight_kg ?? null);
 
+  // Weekly recap banner — uses the same hooks as the recap modal so
+  // react-query de-dupes the network round-trips. Measurements + workouts
+  // were not previously fetched on Home; the cache is shared with the
+  // Progress + Workouts tabs so the cost is paid once across the app.
+  const { data: measurements } = useMeasurements(60);
+  const { data: weekWorkouts } = useWorkouts(40);
+  const { data: weekBurn } = useWeekBurn(latestMeasurement?.weight_kg ?? null);
+  const recap = useMemo(
+    () =>
+      buildWeeklyRecap({
+        logs: rangeLogs ?? [],
+        measurements,
+        workouts: weekWorkouts ?? [],
+        profile: profile ?? null,
+      }),
+    [rangeLogs, measurements, weekWorkouts, profile],
+  );
+
   const recent = useMemo(() => (logs ?? []).slice(-3).reverse(), [logs]);
 
   return (
@@ -68,6 +88,16 @@ export default function HomeScreen() {
           intakeKcal={Math.round(totals.calories)}
           burnKcal={burn?.kcal ?? 0}
           workoutCount={burn?.workoutCount ?? 0}
+        />
+
+        {/* Weekly recap entry. Banner hides itself when the week is empty
+            (no logs / no workouts / no weigh-ins) so brand-new users don't
+            see "0 / 0 / 0". Tapping opens the share-ready hero modal. */}
+        <WeeklyRecapBanner
+          recap={recap}
+          burnKcal={weekBurn?.kcal ?? null}
+          goal={profile?.goal ?? null}
+          onPress={() => router.push('/recap')}
         />
 
         <View style={styles.row}>

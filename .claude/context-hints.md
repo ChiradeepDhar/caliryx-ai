@@ -57,6 +57,7 @@
 - app/food/_layout.tsx                  — Food modal stack
 - app/workout/_layout.tsx               — Workout modal stack
 - app/measurement/_layout.tsx           — Measurement modal stack
+- app/recap/_layout.tsx                 — Weekly recap modal stack
 
 ## Food logging
 - app/(tabs)/nutrition.tsx              — Nutrition tab (streak, quick-log shelf, totals, snapshot, meals)
@@ -106,15 +107,29 @@
                                            runInsightRules + maintenanceMiscalibration (R1),
                                            workoutCadence (R2), proteinConsistency (R3).
                                            Pure functions; sorted by tone priority.
+- lib/analytics/weekly-recap.ts         — Phase 2b.5 Pillar 3: currentWeekWindow,
+                                           previousWeekWindow, formatWeekLabel,
+                                           buildWeeklyRecap (Mon-Sun, local tz)
 - components/streak-badge.tsx           — Full row + compact pill variants
 - components/milestone-banner.tsx       — SecureStore-backed dismissal
 - components/trend-card.tsx             — Tone-coded insight card (also reused for Insights)
+- components/weekly-recap-card.tsx      — WeeklyRecapBanner (compact, Home) +
+                                           WeeklyRecapHero (forwardRef'd capture target)
+                                           + isRecapWorthShowing helper
+
+## Weekly recap modal (Phase 2b.5 Pillar 3)
+- app/recap/_layout.tsx                 — Stack
+- app/recap/index.tsx                   — Hero + Share button (view-shot capture +
+                                           expo-sharing system share sheet)
+- lib/workouts.ts (useWeekBurn)         — Week-window MET burn aggregate
 
 ## Home tab
-- app/(tabs)/index.tsx                  — Greeting + compact streak + EnergyBalanceCard + macros + recent log
+- app/(tabs)/index.tsx                  — Greeting + compact streak + EnergyBalanceCard +
+                                           WeeklyRecapBanner + macros + recent log
 - components/energy-balance-card.tsx    — IN/OUT/LEFT card; dynamic target = base goal + workout burn
 - lib/fitness/calorie-burn.ts           — MET-based estimateWorkoutKcal + MET_BY_CATEGORY (pure)
-- lib/workouts.ts (useTodayBurn)        — Today's completed-workout burn aggregate (used by Home card)
+- lib/workouts.ts (useTodayBurn,
+                   useWeekBurn)         — Today's + week-aggregated burn aggregates
 
 ## Profile tab
 - app/(tabs)/profile.tsx                — Account + sign out + delete account
