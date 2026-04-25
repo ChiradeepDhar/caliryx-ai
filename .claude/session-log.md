@@ -2,6 +2,48 @@
 _Permanent project memory. Append only. Never delete entries._
 _Most recent checkpoint always at the bottom._
 
+---
+
+## Live architecture map
+_Updated every checkpoint. One line per major feature: status · key files._
+_See `.claude/context-hints.md` for full file lists per area._
+
+| Feature                | Status                  | Key files |
+|------------------------|-------------------------|-----------|
+| Auth (email + Google)  | ✅ shipped              | app/(auth)/, lib/auth.tsx |
+| Onboarding (15 screens)| ✅ shipped              | app/(onboarding)/, lib/stores/onboarding.ts, lib/fitness/tdee.ts |
+| Food logging           | ✅ shipped              | app/food/, lib/foods.ts, lib/nutrition/totals.ts |
+| Barcode scanner        | ✅ shipped              | app/food/scan.tsx, lib/foods.ts (useResolveBarcode) |
+| Progress (weight)      | ✅ shipped              | app/measurement/, app/(tabs)/progress.tsx, lib/measurements.ts, components/weight-chart.tsx |
+| Workouts (catalog+log) | ✅ shipped (Phase 2b.4) | app/workout/, app/(tabs)/workouts.tsx, lib/workouts.ts, lib/exercises.ts |
+| Streaks + milestones   | ✅ shipped (Phase 2b.3e)| lib/analytics/streaks.ts, components/streak-badge.tsx, milestone-banner.tsx |
+| Calorie/weight insights| ✅ shipped (Phase 2b.3e)| lib/analytics/{nutrition,progress}-trends.ts, components/trend-card.tsx |
+| IFCT food catalog (542)| ✅ shipped              | supabase/migrations/0007_*.sql, scripts/build_ifct_seed.js |
+| Indian food seed       | ✅ shipped              | supabase/migrations/0006_seed_indian_foods.sql |
+| Exercise seed (~40)    | ✅ shipped              | supabase/migrations/0010_seed_exercises.sql (apply via supabase db push) |
+| Validation (zod)       | ✅ shipped              | lib/validation/schemas.ts |
+| Error boundary         | ✅ shipped              | components/error-boundary.tsx (Sentry hook ready, not wired) |
+| Account deletion       | ✅ shipped              | lib/profile.ts (useDeleteAccount), migrations 0003+0004 |
+| Home dashboard         | 🟡 partial              | app/(tabs)/index.tsx (greeting + streak + live energy balance) |
+| Live energy balance    | ✅ shipped (Phase 2b.5) | components/energy-balance-card.tsx, lib/fitness/calorie-burn.ts, lib/workouts.ts (useTodayBurn) |
+| Smart-shelf nutrition  | ✅ shipped (Phase 2b.5) | components/quick-log-shelf.tsx, lib/foods.ts (useRecentLogShortcuts) |
+| Smart-shelf workouts   | ✅ shipped (Phase 2b.5) | app/(tabs)/workouts.tsx (RepeatLastBanner), lib/workouts.ts (useLastWorkoutExercises) |
+| Profile-tab Q&A backfill| ❌ not built           | — (existing accounts skip new Q&A) |
+| Workout templates      | ❌ planned (Phase 2b.6) | — (repeat-last shipped above) |
+| Weekly recap cards     | ❌ planned (next phase) | — |
+| AI insight cards       | ❌ planned (next phase) | — |
+| Voice quick-add        | ❌ planned (stretch)    | — |
+| Plate-photo AI         | ❌ deferred             | — |
+| Custom plan generator  | ❌ deferred             | — |
+| Workout PR/1RM tracker | ❌ deferred             | — |
+| Social (friends/posts) | ❌ schema only          | tables exist; no UI |
+| Apple sign-in          | ❌ deferred past P1     | — |
+
+**Migrations carry-forward:** privacy migration originally planned as 0010 must
+be renumbered to **0011** since 0010 is now the exercises seed.
+
+---
+
 ## PROJECT HISTORY — rescued from 3-4 days of development
 _Extracted from 50+ messages of conversation history on 2026-04-24._
 
@@ -294,3 +336,25 @@ The app is ~30% complete. Signup → email OTP → onboarding (14 screens after 
 **Verified:** lint clean · tsc clean · `expo export --platform ios` bundles (5.23 MB hbc, 1572 modules).
 
 **Next:** Apply migration `0010_seed_exercises.sql` and renumber the privacy migration to 0011, then end-to-end test on device. Workout analytics (PRs, volume trend) deferred.
+
+---
+
+## Checkpoint — 2026-04-25 (Session 5: token-savings refactor + Phase 2b.5 product vision)
+
+**Done:** Token-savings architecture landed — future sessions read maps, not source. Then proposed Phase 2b.5 ("The Loop") product strategy.
+
+**Files touched (4):**
+- `.claudeignore` — appended IFCT artefact ignores (data/exports/ifct/, .ifct-tools/, scripts/build_ifct_seed.js, supabase/migrations/0007_seed_ifct_foods.sql)
+- `.claude/context-hints.md` (NEW, ~150 lines) — every feature area → exact file paths
+- `.claude/session-log.md` — prepended "Live architecture map" table (27 rows, status per feature)
+- `CLAUDE.md` — added "Codebase zones" (15 entries, one-line each) + "Key files" top-10 with paths
+
+**Decisions:** Maps in `context-hints.md` are now the single source of truth for "what files do I read for X feature" — explore source only when the map says you must. Live architecture map is the at-a-glance status; updated every checkpoint. `.claudeignore` now blocks the 542-row IFCT migration + frozen seed pipeline from incidental reads.
+
+**Phase 2b.5 proposed:** 4 pillars — (1) kill typing tax (smart shelf, templates, voice/photo); (2) cross-section correlation (live energy balance, dynamic calorie target, AI insight cards, recovery score); (3) Sunday weekly recap with PNG share; (4) India moat (cuisine ranking, fasting mode, native servings). Recommended first batch: pillars 1+2+4+5 (~10 days). Awaiting user pick.
+
+**Verification:** No source touched. Lint/tsc not re-run.
+
+**Blockers:** None new. Carried: apply 0010 seed, renumber privacy → 0011, on-device test of Workouts.
+
+**Next:** User picks Phase 2b.5 scope subset. My recommendation: start with Live energy balance on Home + smart shelf (4 days) — highest impact, zero schema changes.

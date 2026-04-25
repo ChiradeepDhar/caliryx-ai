@@ -1,0 +1,156 @@
+# Context Hints — Calify-AI
+
+> Map every feature area to the exact files needed. Future sessions read THIS
+> file instead of exploring the codebase. If you're touching a feature, read
+> only the files listed under it (plus shared infrastructure: `lib/supabase.ts`,
+> `lib/auth.tsx`, `types/database.ts`, `lib/validation/schemas.ts`).
+>
+> Keep this file in sync with code changes. When you add a new feature, add
+> a section here in the same checkpoint.
+
+---
+
+## Shared infrastructure (read for any feature)
+- lib/supabase.ts                       — Supabase client + SecureStore adapter
+- lib/auth.tsx                          — AuthProvider, session, sign-in/up/out
+- lib/profile.ts                        — useProfile, useUpdateProfile (upsert), isOnboarded
+- lib/query.ts                          — React Query provider
+- lib/validation/schemas.ts             — Zod schemas for every write path
+- types/database.ts                     — Hand-written DB Row/Insert/Update types
+- app/_layout.tsx                       — AuthGate routing + modal group registration
+- components/error-boundary.tsx         — Outermost error boundary
+
+---
+
+## Authentication
+- app/(auth)/sign-in.tsx                — Email + Google + auto-redirect to /verify on unconfirmed
+- app/(auth)/sign-up.tsx                — Create account → /verify
+- app/(auth)/verify.tsx                 — 8-digit OTP entry, 60s resend cooldown
+- app/(auth)/_layout.tsx                — Stack
+- lib/auth.tsx                          — verifySignupOtp, resendSignupOtp, signInWithGoogle
+
+## Onboarding (15 screens after welcome)
+- app/(onboarding)/_layout.tsx          — Stack order
+- app/(onboarding)/index.tsx            — Welcome
+- app/(onboarding)/name.tsx             — Display name
+- app/(onboarding)/motivation.tsx       — 7-option motivation
+- app/(onboarding)/diet.tsx             — Veg/egg/pesc/non-veg
+- app/(onboarding)/meals-per-day.tsx    — 2/3/4/5+/irregular
+- app/(onboarding)/cuisine.tsx          — Regional cuisine
+- app/(onboarding)/cooking-time.tsx     — Time available
+- app/(onboarding)/eat-out.tsx          — Eat-out frequency
+- app/(onboarding)/workout-frequency.tsx — Sessions/week
+- app/(onboarding)/sleep.tsx            — Sleep range
+- app/(onboarding)/stress.tsx           — Stress level
+- app/(onboarding)/biggest-challenge.tsx — Friction point
+- app/(onboarding)/basics.tsx           — Sex / DOB / height / weight
+- app/(onboarding)/activity.tsx         — Activity level
+- app/(onboarding)/goal.tsx             — Goal + Mifflin-St Jeor preview + final save
+- lib/stores/onboarding.ts              — Zustand draft store
+- lib/fitness/tdee.ts                   — TDEE + macro split + labels
+- components/question-screen.tsx        — Shared card-picker layout
+- components/pill-select.tsx            — Pill-shaped selector
+
+## Navigation / routing
+- app/_layout.tsx                       — Root AuthGate, modal group registry
+- app/(tabs)/_layout.tsx                — Tab bar (Home, Nutrition, Workouts, Progress, Profile)
+- app/food/_layout.tsx                  — Food modal stack
+- app/workout/_layout.tsx               — Workout modal stack
+- app/measurement/_layout.tsx           — Measurement modal stack
+
+## Food logging
+- app/(tabs)/nutrition.tsx              — Nutrition tab (streak, quick-log shelf, totals, snapshot, meals)
+- app/food/search.tsx                   — Search + recents + meal pills + barcode CTA
+- app/food/log.tsx                      — Log food w/ servings + meal type
+- app/food/custom.tsx                   — Custom food creation form
+- app/food/scan.tsx                     — Barcode scanner (OFF integration)
+- components/quick-log-shelf.tsx        — Phase 2b.5: horizontal "tap to repeat" rail (smart shelf)
+- lib/foods.ts                          — useFoodSearch, useRecentFoods, useFoodLogsRange,
+                                           useRecentLogShortcuts (Phase 2b.5),
+                                           useLogFood, useDeleteFoodLog, useCreateFood,
+                                           useResolveBarcode, dietTagsForPreference
+- lib/nutrition/totals.ts               — Meal totals helpers, MEAL_LABEL/ORDER
+
+## Workout logging (Phase 2b.4 + 2b.5 smart shelf)
+- app/(tabs)/workouts.tsx               — History list, resume banner, RepeatLastBanner, Start CTA
+- app/workout/_layout.tsx               — Modal stack
+- app/workout/session.tsx               — Live session: per-exercise cards, draft inputs, save
+- app/workout/exercise-picker.tsx       — Search + category pills + recents
+- app/workout/custom-exercise.tsx       — Custom exercise form (name/cat/groups/equip/instr)
+- app/workout/details.tsx               — Read-only post-workout view
+- lib/workouts.ts                       — useWorkouts, useActiveWorkout, useStartWorkout,
+                                           useEndWorkout (empty-cleanup), useAddSet, useDeleteSet,
+                                           useTodayBurn (Phase 2b.5),
+                                           useLastWorkoutExercises (Phase 2b.5 smart shelf),
+                                           workoutDurationSeconds, formatDurationShort,
+                                           groupSetsByExercise
+- lib/exercises.ts                      — useExerciseSearch, useRecentExercises,
+                                           useCreateCustomExercise, EXERCISE_CATEGORY_*
+- lib/stores/workout-session.ts         — Zustand pending-exercises store
+
+## Progress (measurements + chart)
+- app/(tabs)/progress.tsx               — Stats strip, chart, history, pace + correlation cards
+- app/measurement/_layout.tsx           — Modal stack
+- app/measurement/add.tsx               — Add measurement form (weight + body-fat + tape)
+- lib/measurements.ts                   — useMeasurements, useFirst/LatestMeasurement,
+                                           useAddMeasurement, useDeleteMeasurement, weightSeries
+- components/weight-chart.tsx           — Pure-RN sparkline (no SVG)
+
+## Analytics + retention surfaces (Phase 2b.3e)
+- lib/analytics/streaks.ts              — loggingStreak, bestStreak, streakAtRisk, milestones
+- lib/analytics/nutrition-trends.ts     — weeklyCalorieAverage/Balance, adherencePct,
+                                           macroAdherence, weeklySummary
+- lib/analytics/progress-trends.ts      — weightTrend (14-day OLS), paceEstimate,
+                                           detectWeightMilestones
+- components/streak-badge.tsx           — Full row + compact pill variants
+- components/milestone-banner.tsx       — SecureStore-backed dismissal
+- components/trend-card.tsx             — Tone-coded insight card
+
+## Home tab
+- app/(tabs)/index.tsx                  — Greeting + compact streak + EnergyBalanceCard + macros + recent log
+- components/energy-balance-card.tsx    — IN/OUT/LEFT card; dynamic target = base goal + workout burn
+- lib/fitness/calorie-burn.ts           — MET-based estimateWorkoutKcal + MET_BY_CATEGORY (pure)
+- lib/workouts.ts (useTodayBurn)        — Today's completed-workout burn aggregate (used by Home card)
+
+## Profile tab
+- app/(tabs)/profile.tsx                — Account + sign out + delete account
+- lib/profile.ts                        — useDeleteAccount (storage purge → RPC)
+
+## Validation
+- lib/validation/schemas.ts             — customFoodSchema, foodLogSchema,
+                                           profileUpdateSchema, measurementSchema,
+                                           customExerciseSchema, workoutSchema,
+                                           workoutSetSchema, formatZodError
+
+## Database / migrations
+- supabase/migrations/0001_init.sql           — Schema + RLS
+- supabase/migrations/0002_*.sql              — Profile column additions
+- supabase/migrations/0003_+0004_*.sql        — delete_current_user RPC
+- supabase/migrations/0005_seed_foods.sql     — Generic pantry seed
+- supabase/migrations/0006_seed_indian_foods.sql — Hand-authored Indian rows
+- supabase/migrations/0007_seed_ifct_foods.sql — IFCT 542-row seed (in .claudeignore)
+- supabase/migrations/0008_*.sql              — diet_preference + motivation columns
+- supabase/migrations/0009_*.sql              — 8 expanded Q&A columns
+- supabase/migrations/0010_seed_exercises.sql — Exercise catalog seed (~40 rows)
+- types/database.ts                            — Hand-written types
+
+## IFCT seed pipeline (frozen, in .claudeignore)
+- scripts/build_ifct_seed.js                  — CSV → migration generator
+- data/exports/ifct/ifct_latest_foods.csv     — Source data
+
+## Shared UI / theming
+- components/keyboard-done-bar.tsx      — iOS InputAccessoryView Done bar
+- components/screen-placeholder.tsx     — Tab placeholder (used by un-built tabs)
+- components/haptic-tab.tsx             — Tab button w/ haptic feedback
+- components/themed-text.tsx, themed-view.tsx — Legacy template components
+- components/ui/icon-symbol.tsx         — SF-symbol wrapper
+- constants/theme.ts                    — Color palette
+- hooks/use-color-scheme.ts             — Color scheme hook
+
+## Build / config
+- package.json, tsconfig.json, app.json, eas.json
+- .github/workflows/                    — CI
+- CLAUDE.md                             — Project memory (read first)
+- .claude/session-log.md                — Permanent session log
+- .claude/security-audit.md             — Security findings + remediations
+- .claude/context-hints.md              — THIS FILE

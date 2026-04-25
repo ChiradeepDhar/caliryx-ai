@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MilestoneBanner } from '@/components/milestone-banner';
+import { QuickLogShelf } from '@/components/quick-log-shelf';
 import { StreakBadge } from '@/components/streak-badge';
 import { TrendCard } from '@/components/trend-card';
 import {
@@ -142,6 +143,11 @@ export default function NutritionScreen() {
             <MacroPill label="Fat" val={day.fatG} goal={fatGoal} color="#7c3aed" />
           </View>
         </View>
+
+        {/* Smart-shelf quick-log rail. Hides itself entirely when the
+            user has no logging history yet — new accounts see the meal
+            sections below as the only Add path. */}
+        <QuickLogShelf />
 
         {/* Weekly snapshot: avg calories + adherence. Hidden entirely when
             there's nothing to show (zero logs in window or no calorie goal).

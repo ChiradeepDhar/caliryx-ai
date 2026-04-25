@@ -78,3 +78,15 @@ eas.json.bak
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# IFCT IMPORT ARTEFACTS — frozen post Phase 2b.3b. The 542-row seed
+# already lives in supabase/migrations/0007_seed_ifct_foods.sql; the raw
+# CSVs and the build script aren't touched in normal feature work.
+# Unignore (delete the line) if rebuilding the seed.
+data/exports/ifct/
+.ifct-tools/
+scripts/build_ifct_seed.js
+
+# LARGE GENERATED MIGRATIONS — read on demand only via direct path.
+# 0007 is 542 rows of IFCT data; rarely useful to grep across.
+supabase/migrations/0007_seed_ifct_foods.sql

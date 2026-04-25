@@ -28,19 +28,53 @@
 
 ## Project structure
 ```
-app/         — Expo Router screens (auth, onboarding, tabs, food flow)
-components/  — Shared UI (pill-select, keyboard-done-bar, question-screen)
+app/         — Expo Router screens (auth, onboarding, tabs, food/measurement/workout modals)
+components/  — Shared UI (pill-select, keyboard-done-bar, question-screen, charts, trend-card)
 constants/   — Theme + constants
-data/        — IFCT CSV exports + seed artifacts
+data/        — IFCT CSV exports + seed artifacts (frozen — in .claudeignore)
 hooks/       — Theme / color-scheme hooks
-lib/         — Business logic (auth, supabase, profile, foods, stores, fitness, nutrition)
-scripts/     — Build/seed scripts (build_ifct_seed.js)
-supabase/    — SQL migrations (0001–0009)
+lib/         — Business logic (auth, supabase, profile, foods, workouts, exercises, analytics, validation, stores)
+scripts/     — Build/seed scripts (build_ifct_seed.js — frozen)
+supabase/    — SQL migrations (0001–0010)
 types/       — Hand-written DB types (database.ts)
 assets/      — App icons + images
 .github/     — CI config
-.ifct-tools/ — IFCT CSV processing artifacts
+.ifct-tools/ — IFCT CSV processing artifacts (frozen — in .claudeignore)
+.claude/     — Project memory: session-log.md, security-audit.md, context-hints.md, settings.json
 ```
+
+## Codebase zones
+_One-line zone descriptions. Do not read a zone unless the task touches it._
+
+- `app/(auth)/`            — Sign-in, sign-up, OTP verify (8-digit). Routed when no session.
+- `app/(onboarding)/`      — 15-screen onboarding flow (name → 10 Q&A → basics/activity/goal).
+- `app/(tabs)/`            — Five main tabs: Home, Nutrition, Workouts, Progress, Profile.
+- `app/food/`              — Food-logging modal stack (search, log, custom, scan).
+- `app/measurement/`       — Measurement entry modal stack.
+- `app/workout/`           — Workout session modal stack (session, exercise-picker, custom-exercise, details).
+- `lib/analytics/`         — Pure analytics (no I/O): streaks, nutrition-trends, progress-trends.
+- `lib/fitness/`           — TDEE calc + macro split (Mifflin-St Jeor).
+- `lib/nutrition/`         — Meal totals helpers, MEAL_LABEL/ORDER constants.
+- `lib/stores/`            — Zustand client-state stores (onboarding draft, workout-session draft).
+- `lib/validation/`        — Zod schemas for every DB write path; `formatZodError` helper.
+- `components/`            — Shared UI primitives: pill-select, question-screen, keyboard-done-bar, weight-chart, streak-badge, milestone-banner, trend-card, error-boundary.
+- `supabase/migrations/`   — Append-only SQL migrations 0001–0010 (idempotent, 4-digit prefix).
+- `types/`                 — Hand-written DB Row/Insert/Update types.
+- `.claude/`               — Project memory + context hints. Read first.
+
+## Key files
+_The 10 most important files. Reading these gives ~80% of architectural context._
+
+1. `app/_layout.tsx`               — AuthGate routing (signed-out / unonboarded / onboarded) + modal group registration (food, measurement, workout).
+2. `lib/auth.tsx`                  — AuthProvider context: session, user, signInWith*, verifySignupOtp, resendSignupOtp, signOut.
+3. `lib/supabase.ts`               — Supabase client with SecureStore adapter; fail-loud env validation; refuses service_role JWT in anon slot.
+4. `lib/profile.ts`                — useProfile / useUpdateProfile (upsert pattern) / useDeleteAccount (storage purge then RPC) / isOnboarded helper.
+5. `lib/foods.ts`                  — Food search (ilike + trigram + diet filter w/ NULL carveout), recent foods, range query, log/delete/create mutations, OFF barcode resolver.
+6. `lib/workouts.ts`               — Workout + sets data layer: useWorkouts, useActiveWorkout, useStartWorkout (active-check), useEndWorkout (empty-cleanup), useAddSet/UpdateSet/DeleteSet, helpers.
+7. `lib/validation/schemas.ts`     — Every Zod schema (custom food, food log, measurement, profile update, custom exercise, workout, workout set) + `formatZodError`.
+8. `lib/analytics/streaks.ts`      — Pure functions: loggingStreak (yesterday-grace), bestStreak, streakAtRisk, STREAK_MILESTONES, reachedStreakMilestone.
+9. `types/database.ts`             — Hand-written Row/Insert/Update types for all 11 tables; `__InternalSupabase: { PostgrestVersion: '12' }` marker.
+10. `.claude/context-hints.md`     — Feature-area → file map. Read this before exploring; explore only when this file says you must.
 
 ## Commands
 ```

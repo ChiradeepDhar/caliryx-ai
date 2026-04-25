@@ -29,10 +29,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useWorkoutSessionStore } from '@/lib/stores/workout-session';
 import {
   formatDurationShort,
   useActiveWorkout,
   useDeleteWorkout,
+  useLastWorkoutExercises,
   useStartWorkout,
   useWorkouts,
   workoutDurationSeconds,
@@ -42,6 +44,7 @@ import {
 export default function WorkoutsScreen() {
   const workouts = useWorkouts(40);
   const active = useActiveWorkout();
+  const lastWorkout = useLastWorkoutExercises();
   const startMutation = useStartWorkout();
   const deleteMutation = useDeleteWorkout();
 
@@ -52,6 +55,7 @@ export default function WorkoutsScreen() {
     useCallback(() => {
       workouts.refetch();
       active.refetch();
+      lastWorkout.refetch();
       // Stable react-query objects — intentionally ignore dep warning to
       // re-run on every focus.
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,6 +76,28 @@ export default function WorkoutsScreen() {
   const onResume = () => {
     if (!active.data) return;
     router.push({ pathname: '/workout/session', params: { id: active.data.id } });
+  };
+
+  const onRepeatLast = async () => {
+    if (!lastWorkout.data) return;
+    try {
+      // Reset the pending store first so cards from a previously-aborted
+      // session don't leak into this one. Then prime it with the same
+      // exercises (in order) from the last completed workout.
+      const store = useWorkoutSessionStore.getState();
+      store.reset();
+      for (const ex of lastWorkout.data.exercises) {
+        store.addPending(ex);
+      }
+      // Inherit the previous workout's name as a sensible default. The
+      // user can rename it from the session header.
+      const w = await startMutation.mutateAsync({
+        name: lastWorkout.data.workout.name,
+      });
+      router.push({ pathname: '/workout/session', params: { id: w.id } });
+    } catch (e) {
+      Alert.alert('Could not start workout', (e as Error).message);
+    }
   };
 
   const onOpen = (w: Workout) => {
@@ -124,6 +150,18 @@ export default function WorkoutsScreen() {
 
         {active.data ? (
           <ActiveWorkoutBanner workout={active.data} onResume={onResume} />
+        ) : null}
+
+        {/* Smart-shelf "repeat last workout" — only renders when there's
+            a completed workout AND no active session. When active, the
+            resume banner above is the only sensible CTA. */}
+        {!active.data && lastWorkout.data && lastWorkout.data.exercises.length > 0 ? (
+          <RepeatLastBanner
+            workoutName={lastWorkout.data.workout.name}
+            exerciseCount={lastWorkout.data.exercises.length}
+            onPress={onRepeatLast}
+            disabled={startMutation.isPending}
+          />
         ) : null}
 
         {loading ? (
@@ -192,6 +230,53 @@ function ActiveWorkoutBanner({
         <Text style={styles.bannerSub}>Started {startedAgo} — tap to resume</Text>
       </View>
       <Text style={styles.bannerChevron}>›</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Smart-shelf banner: "Repeat last workout".
+ *
+ * Tapping starts a new workout pre-populated with the exact exercise list
+ * (in order) from the most recent ended session. Set values are NOT
+ * pre-filled — the user does fresh sets. This is intentional: pre-filling
+ * reps/weight would let users tap-tap-tap-tap their way through a "logged"
+ * workout they didn't actually do, which silently corrupts every downstream
+ * analytics signal (volume trend, PR detection, recovery score).
+ *
+ * Visual differs from the amber "unfinished session" banner — green-ish
+ * accent, "shortcut" framing instead of "warning".
+ */
+function RepeatLastBanner({
+  workoutName,
+  exerciseCount,
+  onPress,
+  disabled,
+}: {
+  workoutName: string;
+  exerciseCount: number;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.repeatBanner,
+        pressed && styles.repeatBannerPressed,
+        disabled && styles.repeatBannerDisabled,
+      ]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.repeatLabel}>QUICK START</Text>
+        <Text style={styles.repeatTitle} numberOfLines={1}>
+          Repeat: {workoutName}
+        </Text>
+        <Text style={styles.repeatSub}>
+          {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'} pre-loaded · log fresh sets
+        </Text>
+      </View>
+      <Text style={styles.repeatChevron}>›</Text>
     </Pressable>
   );
 }
@@ -304,6 +389,34 @@ const styles = StyleSheet.create({
   bannerTitle: { fontSize: 15, fontWeight: '700', color: '#111827', marginTop: 2 },
   bannerSub: { fontSize: 12, color: '#6b7280', marginTop: 2 },
   bannerChevron: { fontSize: 22, color: '#b45309', fontWeight: '400' },
+
+  // Repeat-last banner — green-ish "shortcut" framing distinct from the
+  // amber "unfinished session" banner above. Same row layout so the eye
+  // groups them as related controls.
+  repeatBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ecfdf5',
+    borderColor: '#a7f3d0',
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderLeftColor: '#059669',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  repeatBannerPressed: { opacity: 0.85 },
+  repeatBannerDisabled: { opacity: 0.5 },
+  repeatLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#047857',
+    letterSpacing: 0.6,
+  },
+  repeatTitle: { fontSize: 15, fontWeight: '700', color: '#111827', marginTop: 2 },
+  repeatSub: { fontSize: 12, color: '#6b7280', marginTop: 2 },
+  repeatChevron: { fontSize: 22, color: '#047857', fontWeight: '400' },
 
   sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: 8 },
   list: {

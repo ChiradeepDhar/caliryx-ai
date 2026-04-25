@@ -27,6 +27,7 @@ import {
 } from '@tanstack/react-query';
 
 import { useAuth } from '@/lib/auth';
+import { estimateWorkoutKcal } from '@/lib/fitness/calorie-burn';
 import { supabase } from '@/lib/supabase';
 import {
   workoutSchema,
@@ -57,6 +58,15 @@ export const workoutKeys = {
     ['workouts', 'detail', userId, workoutId] as const,
   sets: (userId: string | undefined, workoutId: string) =>
     ['workouts', 'sets', userId, workoutId] as const,
+  // Today's completed-workout burn estimate. Anchored on a YYYY-MM-DD key
+  // so the cache rolls automatically at local midnight without requiring
+  // an explicit invalidation.
+  todayBurn: (userId: string | undefined, dayKey: string, weightKg: number | null) =>
+    ['workouts', 'today-burn', userId, dayKey, weightKg] as const,
+  // Smart-shelf shortcut: exercises from the user's most recent ENDED
+  // workout, used by the Workouts tab "Repeat last" button.
+  lastExercises: (userId: string | undefined) =>
+    ['workouts', 'last-exercises', userId] as const,
 };
 
 // ---------- Reads -----------------------------------------------------------
@@ -150,6 +160,131 @@ export function useWorkoutSets(workoutId: string | null | undefined) {
         ...(r as WorkoutSet),
         exercise: (r as unknown as { exercise: Exercise }).exercise,
       }));
+    },
+  });
+}
+
+/**
+ * Today's estimated calorie burn from completed workouts.
+ *
+ * Powers the Home tab energy-balance card: every kcal burned today widens
+ * the dynamic calorie target so the user can eat that headroom back.
+ *
+ * Implementation:
+ *   1. Pull all workouts started today AND ended (in-flight sessions
+ *      contribute zero — the user hasn't actually done the work yet).
+ *   2. Pull the joined sets for those workouts in one query.
+ *   3. Run `estimateWorkoutKcal` per workout and sum.
+ *
+ * `weightKg` should come from `useLatestMeasurement().weight_kg`. If
+ * undefined, the estimator clamps to the 70 kg fallback.
+ *
+ * Cache key includes both a YYYY-MM-DD anchor (rolls at midnight) and
+ * the user's weight (recomputes if they log a new weigh-in).
+ */
+export function useTodayBurn(weightKg: number | null | undefined) {
+  const { user } = useAuth();
+  // Local-time YYYY-MM-DD so the day-anchor matches what the user sees on
+  // the wall clock. Using UTC would tick over at 5:30am IST.
+  const now = new Date();
+  const dayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  return useQuery<{ kcal: number; workoutCount: number }>({
+    queryKey: workoutKeys.todayBurn(user?.id, dayKey, weightKg ?? null),
+    enabled: !!user?.id,
+    queryFn: async () => {
+      // Today's local midnight → UTC ISO for a half-open range query.
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const startISO = startOfDay.toISOString();
+
+      const { data: workoutsRaw, error: wErr } = await supabase
+        .from('workouts')
+        .select('*')
+        .gte('started_at', startISO)
+        .not('ended_at', 'is', null);
+      if (wErr) throw wErr;
+
+      const completed = workoutsRaw ?? [];
+      if (completed.length === 0) return { kcal: 0, workoutCount: 0 };
+
+      const ids = completed.map((w) => w.id);
+      const { data: setsRaw, error: sErr } = await supabase
+        .from('workout_sets')
+        .select('*, exercise:exercises(*)')
+        .in('workout_id', ids);
+      if (sErr) throw sErr;
+
+      // Group sets by workout id once so the per-workout estimator gets the
+      // right slice without re-scanning the array N times.
+      const setsByWorkout = new Map<string, WorkoutSetWithExercise[]>();
+      for (const r of setsRaw ?? []) {
+        const cast = {
+          ...(r as WorkoutSet),
+          exercise: (r as unknown as { exercise: Exercise }).exercise,
+        };
+        const arr = setsByWorkout.get(cast.workout_id) ?? [];
+        arr.push(cast);
+        setsByWorkout.set(cast.workout_id, arr);
+      }
+
+      const total = completed.reduce((acc, w) => {
+        return acc + estimateWorkoutKcal(w, setsByWorkout.get(w.id) ?? [], weightKg ?? undefined);
+      }, 0);
+
+      return { kcal: total, workoutCount: completed.length };
+    },
+  });
+}
+
+/**
+ * Most recent ended workout's exercises, in display order.
+ *
+ * Powers the Workouts tab "Repeat last" smart-shelf button: tap to start
+ * a new session pre-loaded with the exact same exercise list. The user
+ * still has to log fresh sets — we deliberately don't pre-fill set values
+ * because that would trick them into not actually doing the work.
+ *
+ * Returns `null` (not undefined) when the user has no completed workouts
+ * yet — the UI uses that to decide whether to render the button at all.
+ */
+export function useLastWorkoutExercises() {
+  const { user } = useAuth();
+  return useQuery<{ workout: Workout; exercises: Exercise[] } | null>({
+    queryKey: workoutKeys.lastExercises(user?.id),
+    enabled: !!user?.id,
+    queryFn: async () => {
+      // Most recent ended workout (ordered by ended_at, not started_at,
+      // so a long session that ended before a shorter later one still
+      // ranks correctly).
+      const { data: w, error: wErr } = await supabase
+        .from('workouts')
+        .select('*')
+        .not('ended_at', 'is', null)
+        .order('ended_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (wErr) throw wErr;
+      if (!w) return null;
+
+      const { data: setsRaw, error: sErr } = await supabase
+        .from('workout_sets')
+        .select('exercise:exercises(*), created_at')
+        .eq('workout_id', w.id)
+        .order('created_at', { ascending: true });
+      if (sErr) throw sErr;
+
+      // Dedupe in first-occurrence order so the picker pre-loads in the
+      // same sequence the user logged them last time.
+      const seen = new Set<string>();
+      const exercises: Exercise[] = [];
+      for (const r of setsRaw ?? []) {
+        const ex = (r as unknown as { exercise: Exercise | null }).exercise;
+        if (!ex || seen.has(ex.id)) continue;
+        seen.add(ex.id);
+        exercises.push(ex);
+      }
+      return { workout: w, exercises };
     },
   });
 }
@@ -353,6 +488,10 @@ export function useAddSet() {
       queryClient.invalidateQueries({
         queryKey: workoutKeys.sets(user?.id, row.workout_id),
       });
+      // Adding a set to a same-day completed workout shifts today's burn.
+      // Invalidating by prefix matches every today-burn cache key
+      // regardless of weight/dayKey suffix.
+      queryClient.invalidateQueries({ queryKey: ['workouts', 'today-burn'] });
     },
   });
 }
@@ -419,6 +558,9 @@ export function useDeleteSet() {
       queryClient.invalidateQueries({
         queryKey: workoutKeys.sets(user?.id, vars.workoutId),
       });
+      // Same reason as useAddSet: deleting a set from a same-day completed
+      // workout shifts today's burn estimate.
+      queryClient.invalidateQueries({ queryKey: ['workouts', 'today-burn'] });
     },
   });
 }

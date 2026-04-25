@@ -90,6 +90,10 @@ export const foodKeys = {
   // midnight without the previous day's totals ghosting into the new key.
   logsForRange: (userId: string | undefined, days: number, anchorDay: string) =>
     ['foodLogs', 'range', userId, days, anchorDay] as const,
+  // Smart-shelf shortcuts: top N unique (food, servings, meal) combos from
+  // the last 30 days. Anchor day in the key so the cache rolls at midnight.
+  shortcuts: (userId: string | undefined, anchorDay: string, limit: number) =>
+    ['foods', 'shortcuts', userId, anchorDay, limit] as const,
 };
 
 // ---------- Helpers ----------------------------------------------------------
@@ -338,6 +342,87 @@ export function useFoodLogsRange(days: number = 14) {
 }
 
 /**
+ * Smart-shelf shortcut row. The Nutrition tab's quick-log rail surfaces
+ * these so a user can re-log "1.5 katori dal at lunch" with one tap
+ * instead of searching, picking servings, and re-confirming.
+ */
+export type LogShortcut = {
+  /** Stable composite id for React keys + dedupe. */
+  key: string;
+  food: Food;
+  servings: number;
+  mealType: MealType;
+  /** Most recent occurrence — drives ordering on the rail. */
+  lastLoggedAt: string;
+};
+
+/**
+ * Recent log "shortcuts" — the most recent unique (food, servings, meal)
+ * combos the user has logged in the last 30 days, oldest of the dedupe
+ * group dropped, newest kept.
+ *
+ * Why dedupe by the (food, servings, meal) tuple and not just by food:
+ *   The same food at different portions or meal slots is genuinely a
+ *   different log. "1 katori dal at lunch" and "0.5 katori at snack" are
+ *   two distinct shortcuts because re-logging them creates different
+ *   nutrition entries. Collapsing to "food only" would force the user to
+ *   pick servings/meal again and defeat the one-tap promise.
+ *
+ * Window:
+ *   30 days covers weekday-only and weekend-only loggers without making
+ *   the dedupe walk huge. Capped at 200 raw rows to keep the over-the-
+ *   wire payload tiny — for any realistic user that's >2 weeks of logs.
+ */
+export function useRecentLogShortcuts(limit: number = 8) {
+  const { user } = useAuth();
+  const anchor = todayIso();
+  return useQuery<LogShortcut[]>({
+    queryKey: foodKeys.shortcuts(user?.id, anchor, limit),
+    enabled: !!user?.id,
+    queryFn: async () => {
+      // 30-day lower bound in local time (matches user's calendar view).
+      const lower = new Date();
+      lower.setDate(lower.getDate() - 29);
+      const y = lower.getFullYear();
+      const m = `${lower.getMonth() + 1}`.padStart(2, '0');
+      const d = `${lower.getDate()}`.padStart(2, '0');
+      const lowerIso = `${y}-${m}-${d}`;
+
+      const { data, error } = await supabase
+        .from('food_logs')
+        .select('*, food:foods(*)')
+        .gte('log_date', lowerIso)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+
+      const seen = new Set<string>();
+      const out: LogShortcut[] = [];
+      for (const r of data ?? []) {
+        // Two-step cast through `unknown` matches the pattern in
+        // useDailyFoodLogs / useFoodLogsRange — supabase-js's inferred
+        // type for the embedded join is too narrow for a direct cast.
+        const log = r as unknown as FoodLog & { food: Food | null };
+        // food join can be null if the catalog row was deleted (rare). Skip.
+        if (!log.food) continue;
+        const key = `${log.food_id}|${log.servings}|${log.meal_type}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          key,
+          food: log.food,
+          servings: Number(log.servings),
+          mealType: log.meal_type,
+          lastLoggedAt: log.created_at,
+        });
+        if (out.length >= limit) break;
+      }
+      return out;
+    },
+  });
+}
+
+/**
  * Insert a food_log row. Callers supply food_id + meal_type + servings; we
  * fill user_id and log_date automatically.
  */
@@ -379,6 +464,9 @@ export function useLogFood() {
       // Streak + weekly-trend cards read from a rolling range cache; the new
       // row affects them too. Invalidate broadly — cheap query.
       queryClient.invalidateQueries({ queryKey: ['foodLogs', 'range'] });
+      // Smart-shelf shortcuts re-rank by most-recent occurrence; a fresh
+      // log moves its (food, servings, meal) tuple to the front.
+      queryClient.invalidateQueries({ queryKey: ['foods', 'shortcuts'] });
     },
   });
 }
@@ -496,6 +584,9 @@ export function useDeleteFoodLog() {
       });
       queryClient.invalidateQueries({ queryKey: foodKeys.recents(user?.id) });
       queryClient.invalidateQueries({ queryKey: ['foodLogs', 'range'] });
+      // Deleting a log can also remove a shortcut from the rail (if it was
+      // the only occurrence of that tuple in the 30-day window).
+      queryClient.invalidateQueries({ queryKey: ['foods', 'shortcuts'] });
     },
   });
 }

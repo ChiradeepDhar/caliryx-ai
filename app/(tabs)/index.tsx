@@ -3,11 +3,14 @@ import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EnergyBalanceCard } from '@/components/energy-balance-card';
 import { CompactStreakBadge } from '@/components/streak-badge';
 import { useAuth } from '@/lib/auth';
 import { useDailyFoodLogs, useFoodLogsRange } from '@/lib/foods';
+import { useLatestMeasurement } from '@/lib/measurements';
 import { MEAL_LABEL, macrosForLog, totalsForDay } from '@/lib/nutrition/totals';
 import { useProfile } from '@/lib/profile';
+import { useTodayBurn } from '@/lib/workouts';
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -38,7 +41,12 @@ export default function HomeScreen() {
   // Nutrition tab uses — react-query de-dupes the single network trip).
   const totals = useMemo(() => totalsForDay(logs ?? []), [logs]);
 
-  const calPct = calGoal > 0 ? Math.min(100, (totals.calories / calGoal) * 100) : 0;
+  // Latest weigh-in feeds the MET-based burn estimator. Falls back inside
+  // the estimator to 70 kg when no measurements exist (brand-new user
+  // who skipped the onboarding seed weight is unlikely, but safe).
+  const { data: latestMeasurement } = useLatestMeasurement();
+  const { data: burn } = useTodayBurn(latestMeasurement?.weight_kg ?? null);
+
   const recent = useMemo(() => (logs ?? []).slice(-3).reverse(), [logs]);
 
   return (
@@ -52,20 +60,15 @@ export default function HomeScreen() {
           <CompactStreakBadge logs={rangeLogs ?? []} />
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>Calories today</Text>
-          <Text style={styles.cardValue}>
-            {totals.calories.toLocaleString()} / {calGoal.toLocaleString()} kcal
-          </Text>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${calPct}%` }]} />
-          </View>
-          <Text style={styles.remaining}>
-            {calGoal > 0
-              ? `${Math.max(0, calGoal - totals.calories).toLocaleString()} kcal remaining`
-              : 'Set a goal in Profile'}
-          </Text>
-        </View>
+        {/* Live energy balance — replaces the old static "calories today"
+            card. Adds today's workout burn on top of the base goal so the
+            target widens on training days. See components/energy-balance-card.tsx. */}
+        <EnergyBalanceCard
+          baseTargetKcal={calGoal}
+          intakeKcal={Math.round(totals.calories)}
+          burnKcal={burn?.kcal ?? 0}
+          workoutCount={burn?.workoutCount ?? 0}
+        />
 
         <View style={styles.row}>
           <MacroCard
@@ -167,8 +170,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#f3f4f6',
   },
-  cardLabel: { fontSize: 13, color: '#6b7280', marginBottom: 6 },
-  cardValue: { fontSize: 22, fontWeight: '700' },
+  // progressTrack/Fill survive — used by the inline MacroCard below.
+  // The static "Calories today" card was removed; the EnergyBalanceCard
+  // component owns its own internal styles.
   progressTrack: {
     height: 8,
     backgroundColor: '#e5e7eb',
@@ -177,7 +181,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressFill: { height: '100%', backgroundColor: '#111827' },
-  remaining: { fontSize: 13, color: '#6b7280', marginTop: 8 },
   row: { flexDirection: 'row', gap: 10 },
   macroCard: { flex: 1, padding: 14 },
   macroDot: { width: 8, height: 8, borderRadius: 4, marginBottom: 6 },
