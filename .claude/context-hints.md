@@ -96,15 +96,19 @@
                                            useAddMeasurement, useDeleteMeasurement, weightSeries
 - components/weight-chart.tsx           — Pure-RN sparkline (no SVG)
 
-## Analytics + retention surfaces (Phase 2b.3e)
+## Analytics + retention surfaces (Phase 2b.3e + 2b.5)
 - lib/analytics/streaks.ts              — loggingStreak, bestStreak, streakAtRisk, milestones
 - lib/analytics/nutrition-trends.ts     — weeklyCalorieAverage/Balance, adherencePct,
                                            macroAdherence, weeklySummary
 - lib/analytics/progress-trends.ts      — weightTrend (14-day OLS), paceEstimate,
                                            detectWeightMilestones
+- lib/analytics/insights.ts             — Phase 2b.5: deterministic rules engine.
+                                           runInsightRules + maintenanceMiscalibration (R1),
+                                           workoutCadence (R2), proteinConsistency (R3).
+                                           Pure functions; sorted by tone priority.
 - components/streak-badge.tsx           — Full row + compact pill variants
 - components/milestone-banner.tsx       — SecureStore-backed dismissal
-- components/trend-card.tsx             — Tone-coded insight card
+- components/trend-card.tsx             — Tone-coded insight card (also reused for Insights)
 
 ## Home tab
 - app/(tabs)/index.tsx                  — Greeting + compact streak + EnergyBalanceCard + macros + recent log

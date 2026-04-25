@@ -34,6 +34,10 @@ import { MilestoneBanner } from '@/components/milestone-banner';
 import { StreakBadge } from '@/components/streak-badge';
 import { TrendCard } from '@/components/trend-card';
 import { WeightChart, type ChartPoint } from '@/components/weight-chart';
+import {
+  runInsightRules,
+  type Insight,
+} from '@/lib/analytics/insights';
 import { weeklyCalorieBalance } from '@/lib/analytics/nutrition-trends';
 import {
   detectWeightMilestones,
@@ -49,6 +53,7 @@ import {
   type Measurement,
 } from '@/lib/measurements';
 import { useProfile } from '@/lib/profile';
+import { useWorkouts } from '@/lib/workouts';
 
 export default function ProgressScreen() {
   const { data: profile } = useProfile();
@@ -58,6 +63,9 @@ export default function ProgressScreen() {
   const deleteMutation = useDeleteMeasurement();
   // 14-day food log window for streak badge + calorie-context card.
   const range = useFoodLogsRange(14);
+  // Workout history powers R2 (cadence vs goal). 40 rows is plenty — the rule
+  // only looks at the last 7 days. Cache is shared with the Workouts tab.
+  const workouts = useWorkouts(40);
 
   // When the Progress tab regains focus (e.g. after the Add modal dismisses),
   // refetch so the new row appears without the user reloading. Cheap query;
@@ -70,8 +78,12 @@ export default function ProgressScreen() {
       // Also nudge the food-log range — streak + correlation cards stay in
       // sync when the user logs a meal in one tab and comes back here.
       range.refetch();
-      // measurements / first / latest / range are stable react-query objects;
-      // we intentionally re-run on every focus even if deps technically unchanged.
+      // Insights (R2 cadence) want fresh workout count when the user comes
+      // back from logging a session.
+      workouts.refetch();
+      // measurements / first / latest / range / workouts are stable react-query
+      // objects; we intentionally re-run on every focus even if deps haven't
+      // technically changed.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -94,6 +106,22 @@ export default function ProgressScreen() {
     () => weeklyCalorieBalance(range.data ?? [], profile?.daily_calorie_goal ?? null, 7),
     [range.data, profile?.daily_calorie_goal],
   );
+
+  // Deterministic insight rules over the same primitives the trend cards
+  // already consume (logs + measurements + workouts + profile). Pure
+  // function — re-runs whenever any input identity changes. We render the
+  // top 2 by tone priority so the rail can't become a wall of text.
+  const insights = useMemo<Insight[]>(
+    () =>
+      runInsightRules({
+        logs: range.data ?? [],
+        measurements: measurements.data,
+        workouts: workouts.data ?? [],
+        profile: profile ?? null,
+      }),
+    [range.data, measurements.data, workouts.data, profile],
+  );
+  const topInsights = useMemo(() => insights.slice(0, 2), [insights]);
 
   // Weight-based milestones (first kg lost, every 2 kg, goal reached). We
   // don't have a target_weight column yet, so `goal_reached` won't fire
@@ -151,6 +179,7 @@ export default function ProgressScreen() {
               first.refetch();
               latest.refetch();
               range.refetch();
+              workouts.refetch();
             }}
           />
         }>
@@ -174,6 +203,19 @@ export default function ProgressScreen() {
               start={first.data}
               goal={profile?.goal ?? null}
             />
+
+            {/* Insights — deterministic rules over the same data the cards
+                already use. The "wow, this app sees me" moment. We cap at 2
+                to keep the rail scannable; warnings always lead. The whole
+                section hides cleanly when no rule has anything to say. */}
+            {topInsights.length > 0 ? (
+              <>
+                <Text style={styles.sectionTitle}>Insights</Text>
+                {topInsights.map((i) => (
+                  <InsightCard key={i.id} insight={i} />
+                ))}
+              </>
+            ) : null}
 
             {/* Pace card — only meaningful once we have enough weight data
                 for a regression. When slope is unknown the card hides
@@ -388,6 +430,29 @@ function EmptyState() {
         second entry onwards.
       </Text>
     </View>
+  );
+}
+
+/**
+ * Renders one insight as a TrendCard. The label is tone-derived so the user
+ * gets an at-a-glance sense of urgency before reading the body. We reuse
+ * TrendCard rather than a bespoke surface so the visual language matches
+ * the Pace + CalorieContext cards directly below.
+ */
+function InsightCard({ insight }: { insight: Insight }) {
+  const label =
+    insight.tone === 'warning'
+      ? 'Heads up'
+      : insight.tone === 'positive'
+        ? 'Nice'
+        : 'Note';
+  return (
+    <TrendCard
+      label={label}
+      value={insight.title}
+      hint={insight.body}
+      tone={insight.tone}
+    />
   );
 }
 
