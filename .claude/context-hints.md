@@ -82,15 +82,16 @@
 - lib/workouts.ts                       — useWorkouts, useActiveWorkout, useStartWorkout,
                                            useEndWorkout (empty-cleanup), useAddSet, useDeleteSet,
                                            useTodayBurn (Phase 2b.5),
+                                           useWeekBurn (Phase 2b.5 Pillar 3),
                                            useLastWorkoutExercises (Phase 2b.5 smart shelf),
                                            workoutDurationSeconds, formatDurationShort,
-                                           groupSetsByExercise
+                                           groupSetsByExercise, groupSetsByWorkout
 - lib/exercises.ts                      — useExerciseSearch, useRecentExercises,
                                            useCreateCustomExercise, EXERCISE_CATEGORY_*
 - lib/stores/workout-session.ts         — Zustand pending-exercises store
 
 ## Progress (measurements + chart)
-- app/(tabs)/progress.tsx               — Stats strip, chart, history, pace + correlation cards
+- app/(tabs)/progress.tsx               — Stats strip, chart, history, pace + correlation cards, insights section
 - app/measurement/_layout.tsx           — Modal stack
 - app/measurement/add.tsx               — Add measurement form (weight + body-fat + tape)
 - lib/measurements.ts                   — useMeasurements, useFirst/LatestMeasurement,
@@ -171,5 +172,6 @@
 - .github/workflows/                    — CI
 - CLAUDE.md                             — Project memory (read first)
 - .claude/session-log.md                — Permanent session log
+- .claude/archive/session-log-archive.md — Older checkpoints (do not auto-read)
 - .claude/security-audit.md             — Security findings + remediations
 - .claude/context-hints.md              — THIS FILE

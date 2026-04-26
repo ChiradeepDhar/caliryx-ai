@@ -90,3 +90,6 @@ scripts/build_ifct_seed.js
 # LARGE GENERATED MIGRATIONS — read on demand only via direct path.
 # 0007 is 542 rows of IFCT data; rarely useful to grep across.
 supabase/migrations/0007_seed_ifct_foods.sql
+
+# Archive — historical only, never auto-read
+.claude/archive/

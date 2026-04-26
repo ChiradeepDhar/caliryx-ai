@@ -2,12 +2,12 @@
 > AI-powered fitness + calorie tracking app for the Indian market on iOS and Android, built with Expo / React Native and Supabase.
 
 ## Status
-- Completion: ~30%
+- Completion: ~60%
 - Platform: iOS and Android (Expo managed)
 - Framework: Expo SDK 54 / React Native 0.81 / React 19
 - Backend: Supabase (Postgres + Auth + Storage)
-- Last updated: 2026-04-24
-- Days of active development: 3-4 days
+- Last updated: 2026-04-26
+- Days of active development: 6-7 days
 - Messages of context rescued: 50+
 
 ## Tech stack
@@ -106,96 +106,87 @@ reset proj:  npm run reset-project
 - **Indian market focus**: veg/non-veg filter, INR pricing planned, regional cuisines (North/South/East/West Indian), Hindi/Tamil/Bengali aliases on foods.
 
 ## Supabase integration
-- **Client**: Initialized in `lib/supabase.ts` with `expo-secure-store` adapter for session persistence (from `@supabase/supabase-js`).
+- **Client**: Initialized in `lib/supabase.ts` with `expo-secure-store` adapter for session persistence (from `@supabase/supabase-js`). Fail-loud env validation; rejects `service_role` JWT in anon slot; adds `x-client-info` header.
 - **Auth method**: Email + password with 8-digit email OTP verification (NOT confirmation URL). Also Google OAuth via `expo-auth-session`. Apple sign-in deferred until post-Phase-1.
 - **OTP length**: **8 digits** (Supabase default for recently-provisioned projects). Configured in dashboard → Authentication → Providers → Email → "Email OTP Length". App's `OTP_LENGTH` constant in `app/(auth)/verify.tsx` must stay in sync.
 - **Email template**: Confirm-signup template MUST use `{{ .Token }}` (not `{{ .ConfirmationURL }}`) — ships an 8-digit code instead of a link.
 - **Tables**: `profiles`, `foods`, `food_logs`, `exercises`, `workouts`, `workout_sets`, `measurements`, `progress_photos`, `friendships`, `posts`, `post_likes`.
-- **RLS**: Enabled on all user-owned tables; policies written per migration 0001/0002.
+- **RLS**: Enabled on all user-owned tables; policies written per migration 0001/0002. Profiles privacy migration (originally 0010, now reserved as **0011**) outstanding — closes the HIGH security finding before social ships.
 - **Storage bucket**: `progress-photos` — own-folder RLS, user can CRUD `{userId}/*`.
 - **RPC**: `delete_current_user` (migration 0003 + 0004) — SECURITY DEFINER, cascades via FK to `auth.users`. Caller handles storage cleanup first (Storage API, not direct table writes).
 - **Indexes**: Trigram GIN index on `foods.aliases` (pg_trgm) for fuzzy search across regional-language food names.
 - **Food search**: `ilike` + `or()` over `name + aliases`, filtered by `diet_tag` enum with NULL carveout so custom / OFF-scanned foods stay visible under all filters.
+- **Migrations applied**: 0001–0009. **0010_seed_exercises.sql** (~40-row exercise catalog) authored — user must `supabase db push` to apply. Phase 2b.5 features added zero new tables (analytics are pure-function over existing rows).
+- **Validation**: zod schemas in `lib/validation/schemas.ts` parse every write path (custom food, food log, profile update, measurement, custom exercise, workout, workout set). `formatZodError` for user-friendly messages.
+- **Error handling**: `components/error-boundary.tsx` wraps the outermost layout; class boundary, resettable, hides stack in prod, Sentry hook ready (not wired).
 
 ## What is fully built
-**Auth flow**
-- `app/(auth)/sign-in.tsx` — email/password + Google; auto-redirects to `/verify` if Supabase returns "Email not confirmed".
-- `app/(auth)/sign-up.tsx` — create account; navigates to `/verify?email=...` on success. No emailRedirectTo.
-- `app/(auth)/verify.tsx` — 8-digit OTP input, flex boxes adapt to screen width, 60s resend cooldown, auto-submit on full length, "use different email" escape hatch.
-- `app/(auth)/_layout.tsx` — stack layout.
-- `lib/auth.tsx` — AuthProvider context with session, user, signInWithEmail, signUpWithEmail, verifySignupOtp, resendSignupOtp, signInWithGoogle, signOut.
+_Comprehensive list of shipped features. See `.claude/context-hints.md` for exact file paths per feature area._
 
-**Onboarding flow (14 screens after welcome)**
-- `app/(onboarding)/index.tsx` — welcome with 4 grouped phase preview; routes to `/name`.
-- `app/(onboarding)/name.tsx` — "What should we call you?" text input, 30-char cap, unicode-friendly, skip-safe.
-- `app/(onboarding)/motivation.tsx` — 7 motivation options (lose_weight, build_muscle, eat_healthier, track_macros, sports_performance, manage_condition, just_curious). Step 1/10.
-- `app/(onboarding)/diet.tsx` — 4 options (veg, eggetarian, pescetarian, non_veg). Step 2/10.
-- `app/(onboarding)/meals-per-day.tsx` — 2/3/4/5+/irregular. Step 3/10.
-- `app/(onboarding)/cuisine.tsx` — North/South/East/West Indian + pan_indian / international / no_preference. Step 4/10.
-- `app/(onboarding)/cooking-time.tsx` — under_15 / 15_30 / 30_60 / love_cooking / dont_cook. Step 5/10.
-- `app/(onboarding)/eat-out.tsx` — rarely / weekly / multiple_weekly / daily. Step 6/10.
-- `app/(onboarding)/workout-frequency.tsx` — none / 1_2 / 3_4 / 5_plus. Step 7/10.
-- `app/(onboarding)/sleep.tsx` — under_6 / 6_7 / 7_8 / 8_plus. Step 8/10.
-- `app/(onboarding)/stress.tsx` — low / moderate / high / very_high. Step 9/10.
-- `app/(onboarding)/biggest-challenge.tsx` — snacking / portion_control / emotional_eating / eating_out / no_time_to_cook / inconsistency / lack_of_knowledge. Step 10/10.
-- `app/(onboarding)/basics.tsx` — sex, DOB, height, weight.
-- `app/(onboarding)/activity.tsx` — activity level picker (sedentary/light/moderate/active/very_active).
-- `app/(onboarding)/goal.tsx` — goal + Mifflin-St Jeor preview + final save (writes every collected field skip-safe, seeds first measurement).
-- `app/(onboarding)/_layout.tsx` — full 15-screen stack ordered.
+**Auth flow** — `app/(auth)/{sign-in,sign-up,verify,_layout}.tsx`, `lib/auth.tsx`. Email + password with 8-digit OTP, Google OAuth, "Email not confirmed" auto-redirect to `/verify`, 60s resend cooldown.
 
-**Tabs (main app)**
-- `app/(tabs)/` — home/progress/etc. tab group.
-- `app/_layout.tsx` — AuthGate routing (signed-out → /sign-in; signed-in + not onboarded → /onboarding; otherwise stays on /tabs).
+**Onboarding (15 screens)** — `app/(onboarding)/` welcome → name → motivation → diet → 8 Q&A → basics → activity → goal. Mifflin-St Jeor TDEE + macro split, skip-safe spread-guarded writes, seeds first measurement on goal save.
 
-**Food-logging flow (modal)**
-- `app/food/search.tsx` — search with veg/non-veg filter, recents fallback on empty query, barcode scan button, meal-type pill switcher, "Create custom" footer row.
-- `app/food/log.tsx` — log food with meal type + servings; iOS Done bar on numeric inputs.
-- `app/food/custom.tsx` — custom food creation with full macro fields; iOS Done bar.
-- `app/food/scan.tsx` — barcode scanner (OpenFoodFacts integration).
+**Tabs (5)** — Home / Nutrition / Workouts / Progress / Profile, all wired to real data.
+- **Home** (`app/(tabs)/index.tsx`) — greeting + compact streak + EnergyBalanceCard + WeeklyRecapBanner + macros + recent log.
+- **Nutrition** (`app/(tabs)/nutrition.tsx`) — full StreakBadge + milestone banner + WeeklySnapshot + smart-shelf quick-log + meal totals + meal list.
+- **Workouts** (`app/(tabs)/workouts.tsx`) — history list + amber resume banner + green RepeatLastBanner + Start CTA + long-press delete.
+- **Progress** (`app/(tabs)/progress.tsx`) — stats strip + WeightChart + history + insights section + PaceCard + CalorieContextCard + WeightMilestoneBanner.
+- **Profile** (`app/(tabs)/profile.tsx`) — account info + sign out + delete account (storage purge → RPC).
 
-**Shared components**
-- `components/pill-select.tsx` — pill-shaped multi-option selector.
-- `components/keyboard-done-bar.tsx` — iOS-only InputAccessoryView; no-op Android.
-- `components/question-screen.tsx` — shared card-picker layout used by all new Q&A screens.
-- Legacy template components (external-link, haptic-tab, hello-wave, parallax-scroll-view, themed-text, themed-view, ui/*) from Expo template.
+**Food logging** (modal stack) — `app/food/{search,log,custom,scan}.tsx`. Trigram search w/ NULL-tag carveout, recents fallback, meal-type pills, custom food form, OpenFoodFacts barcode resolver. iOS Done bar on numeric inputs.
 
-**Data layer**
-- `lib/supabase.ts` — supabase client with SecureStore adapter.
-- `lib/auth.tsx` — AuthProvider with full auth API incl. OTP methods.
-- `lib/profile.ts` — useProfile, useUpdateProfile (upsert), useDeleteAccount (storage purge + RPC), isOnboarded helper.
-- `lib/foods.ts` — useFoodSearch (ilike + trigram + diet filter + NULL carveout), useRecentFoods, dietTagsForPreference helper, MealType / Food types.
-- `lib/stores/onboarding.ts` — Zustand draft store (displayName, motivation, dietPreference, + 8 expanded Q&A fields + calc inputs).
-- `lib/fitness/tdee.ts` — Mifflin-St Jeor TDEE + macro split + goal/activity labels.
-- `lib/nutrition/totals.ts` — meal totals helpers (MEAL_LABEL, MEAL_ORDER).
-- `lib/query.ts` — React Query provider.
+**Workouts** (modal stack, Phase 2b.4) — `app/workout/{session,exercise-picker,custom-exercise,details,_layout}.tsx`. Per-category draft inputs (strength/cardio/mobility/sport), single-active-workout invariant, empty-workout auto-discard, Zustand pending-exercises store.
 
-**Database (migrations 0001–0009)**
+**Measurements** (modal stack, Phase 2b.3d) — `app/measurement/{add,_layout}.tsx`, `lib/measurements.ts`, `components/weight-chart.tsx` (pure-RN sparkline, no SVG). Weight + body-fat + 5 tape fields + notes; zod validation; long-press delete.
+
+**Analytics + retention** (Phase 2b.3e + 2b.5, all pure functions, no I/O):
+- `lib/analytics/streaks.ts` — loggingStreak (yesterday-grace), bestStreak, streakAtRisk, milestones.
+- `lib/analytics/nutrition-trends.ts` — dailyTotalsWithinWindow, weeklyCalorieAverage/Balance, adherencePct, macroAdherence, weeklySummary.
+- `lib/analytics/progress-trends.ts` — weightTrend (14-day OLS), paceEstimate, detectWeightMilestones.
+- `lib/analytics/insights.ts` — deterministic R1/R2/R3 rules engine (maintenance miscalibration, workout cadence, protein consistency).
+- `lib/analytics/weekly-recap.ts` — Mon-Sun aggregator, currentWeekWindow, buildWeeklyRecap.
+
+**Phase 2b.5 "The Loop"** — live energy balance card (`components/energy-balance-card.tsx` + `lib/fitness/calorie-burn.ts` MET-based estimator + `useTodayBurn`), smart-shelf quick-log nutrition (`components/quick-log-shelf.tsx` + `useRecentLogShortcuts`), smart-shelf workout repeat (`RepeatLastBanner` + `useLastWorkoutExercises`), AI insight cards on Progress, weekly recap card + share (`app/recap/`, `components/weekly-recap-card.tsx`, view-shot → expo-sharing PNG).
+
+**Shared UI** — `components/{pill-select,keyboard-done-bar,question-screen,streak-badge,milestone-banner,trend-card,weight-chart,energy-balance-card,quick-log-shelf,weekly-recap-card,error-boundary}.tsx`, plus legacy expo template components.
+
+**Data layer** — `lib/{supabase,auth,profile,foods,workouts,exercises,measurements,query}.ts`, `lib/stores/{onboarding,workout-session}.ts`, `lib/{fitness,nutrition,validation,analytics}/`. React Query for server state, Zustand for draft state, all cache keys scoped by userId.
+
+**Validation** — `lib/validation/schemas.ts` — zod schemas for every write path; wired into create/log/update mutations; `formatZodError` helper.
+
+**Error boundary** — `components/error-boundary.tsx` outermost layer; resettable, hides stack in prod, Sentry hook ready (not wired).
+
+**Database (migrations 0001–0010)**
 - 0001: initial schema — profiles, foods, food_logs, exercises, workouts, workout_sets, measurements, progress_photos, friendships, posts, post_likes + RLS.
 - 0002: onboarding column additions on profiles.
 - 0003 + 0004: `delete_current_user` RPC (SECURITY DEFINER, cascades via auth.users FK).
 - 0005: seed foods (generic pantry staples).
-- 0006: seed Indian foods (hand-authored ~50 rows with Indian serving descriptions — "1 katori (~150 g)", "1 roti (~40 g)").
-- 0007: full IFCT-2017 seed (542 rows) + food_group + diet_tag + aliases columns + trigram GIN index on aliases. Diet mix: veg=328, egg=15, fish=117, nonveg=82.
+- 0006: seed Indian foods (hand-authored ~50 rows with native serving descriptions).
+- 0007: full IFCT-2017 seed (542 rows) + food_group + diet_tag + aliases columns + trigram GIN index. Diet mix: veg=328, egg=15, fish=117, nonveg=82.
 - 0008: diet_preference + motivation columns on profiles (with CHECK enums).
 - 0009: 8 expanded Q&A columns on profiles (meals_per_day, cuisine_preference, cooking_time, eat_out_frequency, workout_frequency, sleep_hours, stress_level, biggest_challenge) all nullable with CHECK enums.
+- 0010: exercise catalog seed (~40 rows). Apply via `supabase db push`.
 
-**Scripts**
-- `scripts/build_ifct_seed.js` — reads `data/exports/ifct/ifct_latest_foods.csv`, emits migration 0007. RFC-4180 CSV parser, BOM stripping, diet classifier (veg/egg/fish/nonveg based on IFCT tag semantics), sodium g→mg conversion, Atwater energy fallback when IFCT value >80% off.
+**Scripts** — `scripts/build_ifct_seed.js` (frozen, in .claudeignore).
+
+**Memory + tooling** — `CLAUDE.md`, `.claudeignore`, `.claude/{settings.json, session-log.md, security-audit.md, context-hints.md, archive/}`, GitHub repo + CI workflow, eslint/expo-lint clean, tsc clean.
 
 ## What is partially built
-- **Onboarding flow** — fully scaffolded end-to-end (name + 10 Q&A + 3 calc) but NOT yet end-to-end tested against a real Supabase with migration 0009 applied + new email template.
-- **Food search** — working against IFCT + hand-authored rows. Still missing: ranking by cuisine preference (cuisine_preference column now exists but search doesn't read it yet).
-- **Tabs shell** — tabs exist but individual tab screens (home dashboard, progress, etc.) are template-level — not wired to real data for all tabs.
+- **Cuisine-aware food search** — `cuisine_preference` column exists, search queries don't read it yet (Pillar 4 of Phase 2b.5).
+- **Exercise catalog** — migration 0010 authored, user must `supabase db push` to apply.
 
 ## What is NOT built yet
-- **Plate-photo AI (Phase 2b.4)** — deferred. Snap a picture, AI identifies + estimates portions. Requires a vision model + nutrition-estimate pipeline.
-- **Custom plan generation** — the 10 Q&A questions FEED this but the plan generator itself isn't built. Requires prompt assembly + LLM integration.
-- **Backfill UI for existing users** — accounts with `onboarding_completed_at` already set skip the new Q&A entirely. No profile-edit surface built yet.
-- **Workout logging UI** — schema exists (workouts, workout_sets, exercises tables). UI not built.
-- **Progress tab** — measurements table seeded from onboarding. Chart/history UI not built.
-- **Social features** — friendships, posts, post_likes tables exist; UI not built.
-- **Push notifications** — not set up.
+- **Profile-tab Q&A backfill** — accounts with `onboarding_completed_at` already set skip new Q&A. No profile-edit surface.
+- **Sunday recap push notification** — recap UI shipped, push not wired (`expo-notifications` not installed).
+- **Workout templates (Phase 2b.6)** — repeat-last shipped; saved templates planned.
+- **PR / 1RM tracker** — schema captures sets; analytics not built.
+- **Plate-photo AI** — deferred past Phase 1.
+- **Custom plan generator** — 10 Q&A questions feed this; LLM prompt assembly is Phase-3 work.
+- **Social features** — friendships/posts/post_likes tables exist; UI not built.
 - **Apple sign-in** — deferred past Phase 1.
+- **Sentry wiring** — ErrorBoundary hook ready; DSN + Sentry SDK install pending.
+- **Profiles privacy migration** — reserved as 0011; closes HIGH security finding before social ships.
 - **Supabase CLI type generation** — still using hand-written types in `types/database.ts`.
 
 ## Architecture decisions in effect
@@ -255,17 +246,48 @@ no leading slash required. These override any on-disk `.claude/commands/*.md`
 files and must be reloaded at the start of every session._
 
 When the user types **`resume`** →
-Read `CLAUDE.md` in full + the last 3 checkpoint entries of
-`.claude/session-log.md` (nothing else). Output the project status summary
-block: App / Stack / Completion / Last session / Decisions in effect /
-Blockers / Next step. Then ask "Ready — continue with [next step], or
-different priority?" Touch zero source files until given a specific task.
+1. Read `CLAUDE.md` in full
+2. Read the **Live architecture map** section of `.claude/session-log.md` only — not the full file
+3. Read `.claude/context-hints.md` in full
+4. Read zero source files
+5. Output exactly this — nothing more:
+
+**App:** Calify-AI — [one-line description]
+**Stack:** [framework + platform]
+**Completion:** [current %]
+**Last session:** [what was done]
+**Decisions in effect:** [active decisions]
+**Blockers:** [any or "none"]
+**Features mapped in context-hints:** [count]
+**Next step:** [single most important next action]
+
+Ask: "Ready — continue with [next step], or different priority?"
+Touch zero source files until given a specific task.
 
 When the user types **`checkpoint`** →
-Without reading any files, append a new checkpoint entry to
-`.claude/session-log.md` using the checkpoint template already at the bottom
-of that file. Fill every field from this session, under 200 words total.
-Output only: `✅ Checkpoint saved — [date]. Next: [next step]`.
+Every time the word "checkpoint" is typed, automatically do ALL of the following without being asked:
+
+**STEP 1** — Append new entry to `.claude/session-log.md` using the checkpoint template. Fill every field from this session. Under 200 words.
+
+**STEP 2** — Update the "Live architecture map" at the top of `session-log.md`. Add any new screens, components, or features. Update status of anything that changed. Never remove existing entries.
+
+**STEP 3** — Update `.claude/context-hints.md`. Add any new files created this session to their feature area using compressed format (paths only). If a completely new feature area was added, create a new entry for it. Never remove existing entries, only append.
+
+**STEP 4** — If a new Supabase table, function, auth change, or storage bucket was added this session, update the "Supabase integration" section in `CLAUDE.md`.
+
+**STEP 5** — AUTO MAINTENANCE (runs every checkpoint):
+- `session-log.md`: if it holds more than 5 checkpoint entries (excluding the live architecture map and template), move the oldest checkpoints to `.claude/archive/session-log-archive.md`. Live architecture map always stays in the main file.
+- `context-hints.md`: keep the detailed format (paths + inline descriptions of what each file does). Append new files to their feature area; create a new section only when a genuinely new domain ships. Never strip descriptions — they are the value of this file.
+
+**STEP 6** — Output this confirmation and nothing else:
+```
+✅ session-log.md — checkpoint entry added
+✅ session-log.md — live architecture map updated
+✅ context-hints.md — new features mapped
+✅ CLAUDE.md — Supabase section updated (or "no Supabase changes")
+🗜️ Auto-maintenance — [ran and trimmed / not needed]
+Next: [single most important next step]
+```
 
 When the user types **`compact`** →
 Compress the conversation to minimum viable context.

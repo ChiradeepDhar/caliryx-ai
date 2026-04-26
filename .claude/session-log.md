@@ -12,26 +12,33 @@ _See `.claude/context-hints.md` for full file lists per area._
 |------------------------|-------------------------|-----------|
 | Auth (email + Google)  | ✅ shipped              | app/(auth)/, lib/auth.tsx |
 | Onboarding (15 screens)| ✅ shipped              | app/(onboarding)/, lib/stores/onboarding.ts, lib/fitness/tdee.ts |
+| Home tab               | ✅ shipped (Phase 2b.5) | app/(tabs)/index.tsx (greeting + streak + energy balance + recap banner + macros) |
+| Nutrition tab          | ✅ shipped (Phase 2b.5) | app/(tabs)/nutrition.tsx (streak + smart shelf + snapshot + meals) |
+| Workouts tab           | ✅ shipped (Phase 2b.4) | app/(tabs)/workouts.tsx (history + resume + repeat-last) |
+| Progress tab           | ✅ shipped (Phase 2b.3d)| app/(tabs)/progress.tsx (stats + chart + insights + pace) |
+| Profile tab            | ✅ shipped              | app/(tabs)/profile.tsx (account + sign out + delete) |
 | Food logging           | ✅ shipped              | app/food/, lib/foods.ts, lib/nutrition/totals.ts |
 | Barcode scanner        | ✅ shipped              | app/food/scan.tsx, lib/foods.ts (useResolveBarcode) |
-| Progress (weight)      | ✅ shipped              | app/measurement/, app/(tabs)/progress.tsx, lib/measurements.ts, components/weight-chart.tsx |
-| Workouts (catalog+log) | ✅ shipped (Phase 2b.4) | app/workout/, app/(tabs)/workouts.tsx, lib/workouts.ts, lib/exercises.ts |
-| Streaks + milestones   | ✅ shipped (Phase 2b.3e)| lib/analytics/streaks.ts, components/streak-badge.tsx, milestone-banner.tsx |
+| Custom food creation   | ✅ shipped              | app/food/custom.tsx, lib/foods.ts (useCreateFood) |
+| Measurements modal     | ✅ shipped              | app/measurement/, lib/measurements.ts, components/weight-chart.tsx |
+| Workouts modal stack   | ✅ shipped (Phase 2b.4) | app/workout/, lib/workouts.ts, lib/exercises.ts, lib/stores/workout-session.ts |
+| Streaks + milestones   | ✅ shipped (Phase 2b.3e)| lib/analytics/streaks.ts, components/{streak-badge,milestone-banner}.tsx |
 | Calorie/weight insights| ✅ shipped (Phase 2b.3e)| lib/analytics/{nutrition,progress}-trends.ts, components/trend-card.tsx |
+| Live energy balance    | ✅ shipped (Phase 2b.5) | components/energy-balance-card.tsx, lib/fitness/calorie-burn.ts, lib/workouts.ts (useTodayBurn) |
+| Smart-shelf nutrition  | ✅ shipped (Phase 2b.5) | components/quick-log-shelf.tsx, lib/foods.ts (useRecentLogShortcuts) |
+| Smart-shelf workouts   | ✅ shipped (Phase 2b.5) | app/(tabs)/workouts.tsx (RepeatLastBanner), lib/workouts.ts (useLastWorkoutExercises) |
+| AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1/R2/R3), app/(tabs)/progress.tsx |
+| Weekly recap + share   | ✅ shipped (Phase 2b.5) | lib/analytics/weekly-recap.ts, components/weekly-recap-card.tsx, app/recap/, lib/workouts.ts (useWeekBurn) |
 | IFCT food catalog (542)| ✅ shipped              | supabase/migrations/0007_*.sql, scripts/build_ifct_seed.js |
 | Indian food seed       | ✅ shipped              | supabase/migrations/0006_seed_indian_foods.sql |
 | Exercise seed (~40)    | ✅ shipped              | supabase/migrations/0010_seed_exercises.sql (apply via supabase db push) |
 | Validation (zod)       | ✅ shipped              | lib/validation/schemas.ts |
 | Error boundary         | ✅ shipped              | components/error-boundary.tsx (Sentry hook ready, not wired) |
 | Account deletion       | ✅ shipped              | lib/profile.ts (useDeleteAccount), migrations 0003+0004 |
-| Home dashboard         | 🟡 partial              | app/(tabs)/index.tsx (greeting + streak + live energy balance) |
-| Live energy balance    | ✅ shipped (Phase 2b.5) | components/energy-balance-card.tsx, lib/fitness/calorie-burn.ts, lib/workouts.ts (useTodayBurn) |
-| Smart-shelf nutrition  | ✅ shipped (Phase 2b.5) | components/quick-log-shelf.tsx, lib/foods.ts (useRecentLogShortcuts) |
-| Smart-shelf workouts   | ✅ shipped (Phase 2b.5) | app/(tabs)/workouts.tsx (RepeatLastBanner), lib/workouts.ts (useLastWorkoutExercises) |
-| AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1/R2/R3 rules), app/(tabs)/progress.tsx (InsightCard + Insights section) |
-| Weekly recap + share   | ✅ shipped (Phase 2b.5) | lib/analytics/weekly-recap.ts, components/weekly-recap-card.tsx, app/recap/, lib/workouts.ts (useWeekBurn) |
 | Profile-tab Q&A backfill| ❌ not built           | — (existing accounts skip new Q&A) |
+| Cuisine-aware ranking  | ❌ planned (Pillar 4)   | — (column exists, search ignores it) |
 | Workout templates      | ❌ planned (Phase 2b.6) | — (repeat-last shipped above) |
+| Sunday recap push      | ❌ planned              | — (recap UI shipped, push not wired) |
 | Voice quick-add        | ❌ planned (stretch)    | — |
 | Plate-photo AI         | ❌ deferred             | — |
 | Custom plan generator  | ❌ deferred             | — |
@@ -39,148 +46,12 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Social (friends/posts) | ❌ schema only          | tables exist; no UI |
 | Apple sign-in          | ❌ deferred past P1     | — |
 
-**Migrations carry-forward:** privacy migration originally planned as 0010 must
-be renumbered to **0011** since 0010 is now the exercises seed.
+**Migrations carry-forward:** privacy migration originally planned as 0010 must be renumbered to **0011** since 0010 is now the exercises seed.
+
+> Entries older than last 5 archived in `.claude/archive/session-log-archive.md`
 
 ---
 
-## PROJECT HISTORY — rescued from 3-4 days of development
-_Extracted from 50+ messages of conversation history on 2026-04-24._
-
-### Development timeline
-
-**Day 1 (approx. 2026-04-20 → 2026-04-21) — Foundation**
-- Bootstrapped Expo project (SDK 54, RN 0.81, React 19, Expo Router 6). Bundle id `com.califyai.app`; URL scheme `califyai`.
-- Set up Supabase client with `expo-secure-store` adapter for session persistence.
-- Migration 0001: initial schema — `profiles`, `foods`, `food_logs`, `exercises`, `workouts`, `workout_sets`, `measurements`, `progress_photos`, `friendships`, `posts`, `post_likes` + RLS policies on all user-owned tables.
-- Migration 0002: onboarding-related column additions on profiles.
-- Auth scaffold: `lib/auth.tsx` with email/password + Google OAuth via `expo-auth-session`. Apple sign-in decided deferred past Phase 1.
-- Hand-written DB types in `types/database.ts` with Row/Insert/Update pattern + `__InternalSupabase` marker.
-- Path alias `@/*` configured in tsconfig.
-
-**Day 2 (approx. 2026-04-22) — Onboarding + food-logging core**
-- Built onboarding flow v1: welcome → basics (sex/DOB/height/weight) → activity → goal. Mifflin-St Jeor TDEE + macro split in `lib/fitness/tdee.ts`.
-- Zustand draft store (`lib/stores/onboarding.ts`) for multi-step form state.
-- Final save pattern: upsert profile + seed first measurement in one handler in `goal.tsx`.
-- `lib/profile.ts` with `useProfile`, `useUpdateProfile` (upsert — idempotent + resilient to missing row), `useDeleteAccount` (storage purge + RPC).
-- Migrations 0003 + 0004: `delete_current_user` RPC with SECURITY DEFINER; cascades via FK to `auth.users`; caller purges `progress-photos` bucket via Storage API first.
-- Migration 0005: generic pantry-staple food seed.
-- Food-logging flow started: `app/food/search.tsx`, `log.tsx`, `custom.tsx`. `useFoodSearch` with ilike + recents fallback.
-- AuthGate routing in root `_layout.tsx` (signed-out → auth; signed-in + unonboarded → onboarding; else tabs).
-
-**Day 3 (approx. 2026-04-23) — Indian market + IFCT**
-- Migration 0006: hand-authored ~50 Indian food rows with native serving descriptions ("1 katori (~150 g)", "1 roti (~40 g)"). `source_id='seed:ifct:chapati'` etc.
-- Barcode scan surface: `app/food/scan.tsx` (OpenFoodFacts integration planned).
-- `scripts/build_ifct_seed.js` built — RFC-4180 CSV parser with BOM stripping, unit conversions (kJ→kcal; sodium g→mg), diet classifier, Atwater energy fallback.
-- Fixed BOM bug (stripping `\ufeff` at file start).
-- Fixed diet classifier semantics — IFCT tags mean "which diet is permitted", so `fishetarian nonveg` lacks `vegetarian` token. Rewrite: `\bvegetarian\b` → veg; else eggetarian → egg; fishetarian → fish; else nonveg. Final mix: **veg=328, egg=15, fish=117, nonveg=82**.
-- Fixed sodium = 0 on fish — IFCT stores in grams with `representation_factor=1000`. × 1000 → mg. Validated against known values (egg ≈ 123 mg ✓, clam ≈ 322 mg ✓).
-- Fixed energy outliers — N001 chicken leg (1605 kJ → 384 kcal was 2× Atwater 192); T001–T014 oils (enerc=0). Added Atwater guard at >80% deviation.
-- Migration 0007: full IFCT-2017 seed (542 rows) + `food_group`, `diet_tag` (CHECK in veg/egg/fish/nonveg), `aliases` columns + trigram GIN index on `aliases`.
-- `lib/foods.ts`: `useFoodSearch` extended to match `name OR aliases` via `.or()`. `dietTagsForPreference` helper. NULL-tag carveout so custom/OFF-scanned foods stay visible under all filters.
-- `components/keyboard-done-bar.tsx` + scroll dismiss on food-log numeric inputs.
-- Migration 0008: `profiles.diet_preference` (veg/eggetarian/pescetarian/non_veg) + `profiles.motivation` (7-value enum).
-- First Q&A hook screens: `app/(onboarding)/motivation.tsx` (7 options) and `diet.tsx` (4 options), single-tap auto-advance.
-- Flow order updated: index → motivation → diet → basics → activity → goal.
-
-**Day 4 (2026-04-24, current) — OTP verification + expanded Q&A**
-- Migration 0009: 8 new nullable Q&A columns on profiles — `meals_per_day`, `cuisine_preference`, `cooking_time`, `eat_out_frequency`, `workout_frequency`, `sleep_hours`, `stress_level`, `biggest_challenge`. Each with CHECK enum.
-- Email OTP switchover: replaced confirmation URL with email OTP. `lib/auth.tsx` gains `verifySignupOtp` + `resendSignupOtp`; `signUpWithEmail` no longer passes `emailRedirectTo`.
-- New `app/(auth)/verify.tsx` — OTP input with auto-focus, auto-submit on full length, 60s resend cooldown, "use different email" escape.
-- `app/(auth)/sign-in.tsx` — catches "Email not confirmed" and routes to `/verify` instead of dead-ending.
-- Added username/nickname prompt: `app/(onboarding)/name.tsx` + `displayName` on draft.
-- Built shared `components/question-screen.tsx` card-picker layout; 8 new Q&A screens as thin wrappers around it.
-- Final save in `goal.tsx` writes display_name + 8 new fields spread-guarded.
-- **Bug caught and fixed mid-session**: OTP length mismatch — Supabase project ships 8-digit codes, app was expecting 6. Fixed OTP_LENGTH = 8; switched boxes from `width: 48` to `flex: 1` (6-digit width overflowed on iPhone mini at 8).
-- Full 14-screen post-welcome flow: name → motivation → diet → meals-per-day → cuisine → cooking-time → eat-out → workout-frequency → sleep → stress → biggest-challenge → basics → activity → goal.
-
-### All architectural decisions made
-1. Expo Router file-based stack + groups: `(auth)`, `(onboarding)`, `(tabs)`; modal group `food/`.
-2. React Query for server state; Zustand for onboarding draft; no Redux.
-3. AuthGate in root `_layout.tsx` watches session + profile.onboarding_completed_at, routes by group.
-4. Always `upsert` profile (never plain `update`) with `{ onConflict: 'id' }`.
-5. Hand-written DB types until schema stabilises; then switch to `supabase gen types`.
-6. Email OTP (8-digit) instead of confirmation URL. OTP_LENGTH constant + dashboard setting must stay in sync.
-7. Skip-safe Q&A writes via spread-guard `...(draft.x ? { x: draft.x } : {})`.
-8. Auto-advance card pickers on single-select Q&A screens; shared `QuestionScreen` component.
-9. pg_trgm GIN index on `foods.aliases` for fuzzy regional-name search.
-10. Diet filter has NULL-tag carveout — custom/OFF/AI-scanned foods always visible.
-11. Atwater energy fallback at 80% deviation threshold.
-12. Sodium × 1000 (IFCT stores g, app displays mg).
-13. iOS-only `InputAccessoryView` via `KeyboardDoneBar` component.
-14. `scope: 'local'` on signOut to avoid flaky-network errors.
-15. Hand-authored Indian rows kept alongside IFCT import (native serving descriptions vs raw IFCT).
-16. Plate-photo AI + Apple sign-in explicitly deferred past Phase 1.
-17. File naming: kebab-case files, PascalCase components.
-
-### All screens and components completed
-**Auth**
-- `app/(auth)/sign-in.tsx` — email/password + Google; deep-links unverified users to /verify.
-- `app/(auth)/sign-up.tsx` — account creation; navigates to /verify?email=...
-- `app/(auth)/verify.tsx` — 8-digit OTP input, flex boxes, 60s resend cooldown, auto-submit.
-- `app/(auth)/_layout.tsx` — stack layout.
-
-**Onboarding (15 screens)**
-- `index.tsx` — welcome with 4-phase preview.
-- `name.tsx` — "What should we call you?" unicode input, 30-char cap.
-- `motivation.tsx` — 7 options (Step 1/10).
-- `diet.tsx` — 4 options (Step 2/10).
-- `meals-per-day.tsx`, `cuisine.tsx`, `cooking-time.tsx`, `eat-out.tsx` — Q&A 3–6/10.
-- `workout-frequency.tsx`, `sleep.tsx`, `stress.tsx` — Q&A 7–9/10.
-- `biggest-challenge.tsx` — Q&A 10/10.
-- `basics.tsx` — sex + DOB + height + weight.
-- `activity.tsx` — activity-level picker.
-- `goal.tsx` — TDEE preview + final save (skip-safe writes for all Q&A fields).
-- `_layout.tsx` — full 15-screen stack ordering.
-
-**Tabs**
-- `(tabs)/` — shell exists. Individual tab screens: home dashboard wired; others partially.
-
-**Food flow (modal)**
-- `food/search.tsx` — trigram search, diet filter with NULL carveout, meal-type pills, recents fallback, Create-custom footer.
-- `food/log.tsx` — log with meal + servings; iOS Done bar.
-- `food/custom.tsx` — full macro fields; iOS Done bar.
-- `food/scan.tsx` — barcode scanner.
-
-**Shared**
-- `components/pill-select.tsx`
-- `components/keyboard-done-bar.tsx` — iOS InputAccessoryView.
-- `components/question-screen.tsx` — shared card-picker for Q&A.
-- Legacy expo template components (external-link, haptic-tab, hello-wave, parallax-scroll-view, themed-text, themed-view, ui/*).
-
-**Data layer**
-- `lib/supabase.ts`
-- `lib/auth.tsx`
-- `lib/profile.ts`
-- `lib/foods.ts`
-- `lib/stores/onboarding.ts`
-- `lib/fitness/tdee.ts`
-- `lib/nutrition/totals.ts`
-- `lib/query.ts`
-
-**Types**
-- `types/database.ts` — full DB Row/Insert/Update types incl. Phase 2b.3b + 2b.3c additions.
-
-**Scripts**
-- `scripts/build_ifct_seed.js` — IFCT CSV → migration 0007.
-
-### Supabase decisions locked in
-- **Auth method**: email + password with email OTP verification; Google OAuth via `expo-auth-session`.
-- **OTP_LENGTH = 8** (confirmed 2026-04-24 — user received 8-digit code from Supabase dashboard default).
-- **Email template**: `Confirm signup` must use `{{ .Token }}` (NOT `{{ .ConfirmationURL }}`).
-- **Dashboard setting to verify**: Authentication → Providers → Email → "Email OTP Length" = 8.
-- **Tables**: profiles, foods, food_logs, exercises, workouts, workout_sets, measurements, progress_photos, friendships, posts, post_likes.
-- **RLS**: enabled on all user-owned tables; policies in migration 0001/0002.
-- **Storage bucket**: `progress-photos`; user owns folder `{userId}/`.
-- **RPC**: `delete_current_user` (SECURITY DEFINER, cascades via auth.users FK).
-- **Indexes**: trigram GIN on `foods.aliases`; trigger `handle_new_user` that may occasionally fail silently (mitigated by upsert everywhere).
-- **Migrations applied up to**: 0008 in project; 0009 authored but user still needs to `supabase db push` as of this rescue.
-- **Env vars expected in .env**: EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID, EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.
-
-### Current state as of this rescue
-The app is ~30% complete. Signup → email OTP → onboarding (14 screens after welcome) → tabs works end-to-end in code but has NOT been user-verified against a freshly-migrated backend yet. The user just ran into the 6-vs-8 digit OTP mismatch and we shipped the fix (OTP_LENGTH=8 + flex boxes). Before the next session can proceed, the user needs to: (1) run `supabase db push` to apply migration 0009, (2) confirm the Supabase email template uses `{{ .Token }}`, (3) restart Metro with `-c`. The immediate next build target after verification is wiring `cuisine_preference` into food-search ranking and building out the remaining tab screens (home dashboard, progress). Plate-photo AI (Phase 2b.4) remains deferred.
-
----
 ## CHECKPOINT TEMPLATE — copy for every future entry
 
 **Date:**
@@ -196,132 +67,6 @@ The app is ~30% complete. Signup → email OTP → onboarding (14 screens after 
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## CHECKPOINT — 2026-04-24 (rescue + OTP fix + expanded Q&A)
-
-**Date:** 2026-04-24
-**Session goal:** Switch email verification to OTP, add username + expanded Q&A onboarding, then rescue full project context into permanent memory.
-**Completed:**
-- Email OTP verification end-to-end (signup → verify screen → session).
-- Username prompt (`app/(onboarding)/name.tsx`) + `displayName` on draft.
-- 8 new Q&A screens via shared `QuestionScreen` component.
-- Migration 0009 for 8 new profile columns.
-- Fixed 8-digit-OTP mismatch (OTP_LENGTH=8, flex boxes).
-- Created CLAUDE.md + .claudeignore + .claude/{settings.json, session-log.md, commands/*}.
-**Screens / components created or changed:**
-- NEW: `app/(auth)/verify.tsx`, `app/(onboarding)/name.tsx`, `meals-per-day.tsx`, `cuisine.tsx`, `cooking-time.tsx`, `eat-out.tsx`, `workout-frequency.tsx`, `sleep.tsx`, `stress.tsx`, `biggest-challenge.tsx`, `components/question-screen.tsx`.
-- CHANGED: `lib/auth.tsx` (+verifySignupOtp, +resendSignupOtp), `app/(auth)/sign-up.tsx`, `app/(auth)/sign-in.tsx`, `app/(auth)/_layout.tsx`, `app/(onboarding)/_layout.tsx`, `app/(onboarding)/index.tsx`, `motivation.tsx`, `diet.tsx`, `goal.tsx`, `lib/stores/onboarding.ts`, `types/database.ts`.
-**Navigation changes:** Welcome now → name (not motivation). Diet → meals-per-day. Sign-up → verify. Sign-in falls through to verify on "Email not confirmed".
-**Supabase changes:** Migration 0009 authored (not yet pushed). Dashboard email template + OTP length setting must be confirmed.
-**State or data layer changes:** Onboarding draft expanded with displayName + 8 new enum fields. ProfileRow + Database types updated.
-**New dependencies added:** None (all features used already-installed libraries).
-**Decisions made:** OTP_LENGTH = 8 (matches Supabase default). Skip-safe spread pattern for all Q&A saves. Shared `QuestionScreen` component instead of duplicating layout 8×.
-**Bugs fixed:** OTP length mismatch (6→8 digits). Sign-in dead-end for unverified accounts. Box-width overflow on iPhone mini with 8 digits.
-**Completion estimate:** ~30%.
-**Blockers or open questions:**
-- User must run `supabase db push` to apply 0009.
-- User must confirm email template uses `{{ .Token }}`.
-- User must restart Metro with `-c`.
-- Existing accounts (`onboarding_completed_at` set) skip new Q&A — backfill strategy TBD.
-**Next step (one thing only):** Verify the full signup → OTP → onboarding → goal save chain end-to-end on-device against the freshly-migrated Supabase; then decide whether the next build target is cuisine-preference-aware search ranking or the home dashboard.
-
----
-
----
-
-## Checkpoint — 2026-04-24 (session close)
-
-**Worked on:** Email OTP verification end-to-end + username prompt + 8 expanded Q&A screens + memory architecture rescue + GitHub push.
-
-**Shipped:**
-- `verify.tsx` 8-digit OTP (auto-focus, auto-submit, 60s resend, flex boxes for iPhone mini)
-- `sign-up.tsx` no emailRedirectTo, routes to `/verify?email=`
-- `sign-in.tsx` catches "Email not confirmed" → `/verify`
-- `lib/auth.tsx` adds `verifySignupOtp` + `resendSignupOtp`
-- `name.tsx` + 8 Q&A screens (meals-per-day, cuisine, cooking-time, eat-out, workout-frequency, sleep, stress, biggest-challenge)
-- `components/question-screen.tsx` shared generic card picker
-- `goal.tsx` spread-guarded skip-safe persistence of all optional fields
-- `supabase/migrations/0009_onboarding_qa.sql` (8 nullable CHECK-enum columns)
-- `types/database.ts` + `lib/stores/onboarding.ts` expanded
-- `CLAUDE.md`, `.claudeignore`, `.claude/settings.json`, `.claude/session-log.md`, 5 hyphen-named shortcut command files
-- `## Session shortcuts` section added to CLAUDE.md
-- Pushed to GitHub as commit `9f787a3` on `origin/main`
-
-**Decisions in effect:** OTP 8-digit locked to Supabase default; skip-safe spread-guarded writes; auto-advance card pickers; Windows NTFS rejects `:` in filenames (use hyphens); `.claude/worktrees/` gitignored.
-
-**Bugs fixed:** 6→8 digit OTP mismatch; Windows colon-filename coalesce into empty `project` file; sign-in dead-end for unverified users.
-
-**Blockers:** Run `supabase db push`; confirm email template uses `{{ .Token }}`; restart Metro with `-c`.
-
-**Next step:** End-to-end on-device verification of signup → OTP → onboarding → goal-save against freshly-migrated Supabase.
-
----
-
-## Checkpoint — 2026-04-24 (session 2: hardening + Progress tab)
-
-**Worked on:** Production-grade security pass + Progress tab build-out.
-
-**Shipped — security pass:**
-- `lib/supabase.ts` — fail-loud env validation; rejects `service_role` JWT in anon slot; adds `x-client-info` header
-- `lib/validation/schemas.ts` — zod schemas for custom food, food log, profile update, measurement; enum parity with DB CHECKs; `.strict()` on profile; `formatZodError` helper
-- Wired `.parse()` into `useCreateFood`, `useLogFood`, `useUpdateProfile`, onboarding seed measurement
-- `components/error-boundary.tsx` — class boundary, resettable, hides stack in prod, Sentry hook ready → wraps app outermost in `app/_layout.tsx`
-- `.claude/security-audit.md` — 6 findings (1 HIGH: profiles world-readable; 2 MED: storage codification + foods source leak; 2 LOW + 1 INFO); remediation drafts for 0010_profiles_privacy + storage policies
-
-**Shipped — Progress tab:**
-- `lib/measurements.ts` — `useMeasurements` / `useFirstMeasurement` / `useLatestMeasurement` / `useAddMeasurement` / `useDeleteMeasurement`; `weightSeries` helper
-- `components/weight-chart.tsx` — pure-RN sparkline, tappable dots + bubble, no SVG / chart deps
-- `app/measurement/_layout.tsx` + `app/measurement/add.tsx` — modal form with weight + body-fat + 5 tape fields + notes, zod validation, iOS Done bar
-- `app/(tabs)/progress.tsx` — rewrote from 16-line placeholder: stats strip (current / start / delta kg + %), goal-aware tone colouring, chart, history list with long-press delete, empty state, pull-to-refresh, focus-refetch
-- `app/_layout.tsx` — registered `measurement` modal group
-
-**Decisions in effect (new):** Fail-loud env validation (no placeholder fallbacks); zod on every write path; class ErrorBoundary at outermost layer with prod stack-trace redaction; pure-RN View-based chart (no SVG dep); measurement schema's realistic bounds (20-500 kg, 0-80% BF) are the anchor for Progress chart integrity.
-
-**Bugs / regressions:** None. All changes additive.
-
-**Verification:** `npm run lint` clean · `npx tsc --noEmit` clean (exit 0).
-
-**Blockers:** Existing: run migration 0009 + email template + Metro `-c`. New: user needs to test Progress tab on-device (add measurement, check chart, delete).
-
-**Next step (prioritised):** 1) commit + push; 2) Workouts tab (largest unbuilt feature, schema ready); 3) migration `0010_profiles_privacy.sql` to close the HIGH security finding before social ships.
-
----
-
-## Checkpoint — 2026-04-25 (session 3: Progress+Nutrition cross-correlation + retention hooks)
-
-**Worked on:** Before Workouts, landed the four retention hooks the user asked for: Streak, Weekly correlation, Pace, Milestones — all cross-surfaced between Progress and Nutrition.
-
-**Shipped — analytics (pure functions, no I/O):**
-- `lib/analytics/streaks.ts` — `loggingStreak` (consecutive-day walk with yesterday-grace), `bestStreak`, `streakAtRisk`, `STREAK_MILESTONES` + `reachedStreakMilestone`
-- `lib/analytics/nutrition-trends.ts` — `dailyTotalsWithinWindow`, `weeklyCalorieAverage`, `weeklyCalorieBalance`, `adherencePct`, `macroAdherence` (80% threshold), `weeklySummary` one-shot
-- `lib/analytics/progress-trends.ts` — `toWeightPoints`, `pointsWithinWindow` (with min-points fallback), `weightSlopeKgPerDay` (OLS with numerically-stable t₀ offset), `weightTrend`, `paceEstimate` (eta/already/stalled/unknown), `detectWeightMilestones`
-
-**Shipped — data layer:**
-- `lib/foods.ts` — added `useFoodLogsRange(days=14)` with anchor-day cache key to roll at midnight; `foodKeys.logsForRange`; range invalidation added to `useLogFood` + `useDeleteFoodLog` `onSuccess`
-
-**Shipped — UI primitives:**
-- `components/streak-badge.tsx` — `StreakBadge` (full row, at-risk amber) + `CompactStreakBadge` (header pill, hides at 0). Alert.alert popover on tap shows best-streak
-- `components/trend-card.tsx` — generic label/value/hint with `positive | warning | neutral | loading` tones + left-border accent
-- `components/milestone-banner.tsx` — SecureStore-persisted dismissal keyed `milestone:<user_id>:<key>`; fail-open if SecureStore unavailable; optimistic dismissal
-
-**Shipped — wiring:**
-- `app/(tabs)/index.tsx` — `CompactStreakBadge` next to greeting (hides on 0); new `greetingRow` flex style
-- `app/(tabs)/nutrition.tsx` — full `StreakBadge`, streak-milestone banner, `WeeklySnapshot` sub-component (avg cal ± goal delta, protein-adherence line, consistency warning under 50%); memoised `rangeLogs` to fix useMemo dep-thrash
-- `app/(tabs)/progress.tsx` — full `StreakBadge`, `PaceCard` (kg/week with goal tone + noise floor at 50 g/week), `CalorieContextCard` bridging 7-day calorie balance ↔ 14-day weight slope in plain English, `WeightMilestoneBanner` list with local `milestoneKeyOf` + `milestoneCopy` helpers; `useFocusEffect` + `RefreshControl` also refetch the range
-
-**Decisions in effect (new):** Identical streak number across Home/Nutrition/Progress (retention identity); SecureStore for milestone dismissal over profile column (migration 0010 reserved for privacy fix); 14-day OLS window for weight trend (smooths hydration noise, reflects current trajectory); 80% macro-adherence threshold (realistic "hit" bar); Pace card intentionally shows rate not ETA because no `target_weight_kg` column yet; `paceEstimate` left in place for when target is added; all analytics are pure functions — zero new Supabase tables, zero new deps.
-
-**Flagged out-of-scope this session:** Postgres materialized view for weekly aggregates (defer until ≥2 months of user data); expo-notifications for streak-at-risk push (separate session); proactive Insights tab (prove in-place cards first).
-
-**Bugs / regressions:** None. 2 eslint dep warnings for `range.data ?? []` inline fallback → fixed by memoising `rangeLogs`. No runtime changes.
-
-**Verification:** `npm run lint` clean (0 warnings) · `npx tsc --noEmit` clean · `npx expo export --platform ios` produced 5.15 MB .hbc from 1565 modules.
-
-**Blockers:** Carried forward — migration 0010 + email template + Metro `-c`. New: on-device verification of the 4 hooks (8-step test plan handed back: fresh account → log one day → consecutive → skip → 7-day banner → dismissal persists → add second weigh-in → 2 kg milestone).
-
-**Next step:** On-device test + commit. Then either (a) Workouts tab (user's deferred priority) or (b) migration 0010_profiles_privacy if social tab is next.
 
 ---
 
@@ -409,7 +154,7 @@ The app is ~30% complete. Signup → email OTP → onboarding (14 screens after 
 
 ## Checkpoint — 2026-04-26 (Session 8: Phase 2b.5 Pillar 3 — Weekly recap + share)
 
-**Done:** Pillar 3 of Phase 2b.5 shipped end-to-end, on-device verified. Banner on Home, modal at `/recap`, Share button captures the hero card as PNG and routes through the system share sheet.
+**Done:** Pillar 3 of Phase 2b.5 shipped end-to-end, on-device verified, pushed to origin/main as commit 3731d8b. Banner on Home, modal at `/recap`, Share button captures the hero card as PNG and routes through the system share sheet.
 
 **New file — `lib/analytics/weekly-recap.ts`:** Pure Mon-Sun aggregator (device-local tz). `currentWeekWindow` uses `dow === 0 ? -6 : 1 - dow` so Sunday correctly resolves to end-of-current-week, not start-of-next. `buildWeeklyRecap` reuses 2b.3e primitives — `dailyTotalsWithinWindow` for trailing-7 anchored on week end, `loggingStreak` + `bestStreak` for streak fields, `macroAdherence` for protein hit-days. Weight anchoring falls back to last point before window when no in-window weigh-in (so user sees "no change" rather than empty tile). Single `WeeklyRecap` shape feeds both banner + hero — single source of truth, screenshots match in-app pixels.
 
@@ -431,4 +176,4 @@ The app is ~30% complete. Signup → email OTP → onboarding (14 screens after 
 
 **Blockers:** None new. Carried: apply 0010 seed migration, renumber privacy → 0011, wire Sentry into ErrorBoundary.
 
-**Next:** Phase 2b.5 → Pillar 4 (India moat — cuisine-aware ranking, fasting mode) OR Phase 2b.6 (workout templates) OR Profile-tab Q&A backfill OR Sunday push notification for recap. User picks.
+**Next:** Phase 2b.5 → Pillar 4 (India moat — cuisine-aware ranking, fasting mode) OR Phase 2b.6 (workout templates) OR Profile-tab Q&A backfill OR Sunday push notification for recap.
