@@ -201,3 +201,49 @@ _Extracted from 50+ messages of conversation history on 2026-04-24._
 **Blockers:** None new. Carried: apply 0010 seed, renumber privacy → 0011, on-device test of Workouts.
 
 **Next:** User picks Phase 2b.5 scope subset. My recommendation: start with Live energy balance on Home + smart shelf (4 days) — highest impact, zero schema changes.
+
+---
+
+## Checkpoint — 2026-04-25 (Session 6: Phase 2b.5 Steps 1+2 shipped)
+
+**Done:** Phase 2b.5 "The Loop" first batch shipped end-to-end, on-device verified, pushed to origin/main as commit 7d427e0.
+
+**Step 1 — Live Energy Balance:** new `lib/fitness/calorie-burn.ts` (MET-based estimator, conservative defaults, weight clamp 30-250kg, decoupled types to avoid circular import). New `useTodayBurn(weightKg)` in `lib/workouts.ts` with local-time YYYY-MM-DD anchor key + invalidation on add/delete-set. New `components/energy-balance-card.tsx` (IN/OUT/LEFT, burn chip, tone-coded gauge). `app/(tabs)/index.tsx` replaces static calorie card.
+
+**Step 2 — Smart Shelf:** new `useRecentLogShortcuts(limit=8)` in `lib/foods.ts` (30-day dedupe by food+servings+meal tuple). New `components/quick-log-shelf.tsx` (horizontal rail, per-card local pending state, haptics, hides on empty). New `useLastWorkoutExercises()` in `lib/workouts.ts`. `app/(tabs)/workouts.tsx` adds green RepeatLastBanner that resets store + addPendings + starts workout. Set values deliberately NOT pre-filled.
+
+**Files (12):** lib/fitness/calorie-burn.ts (NEW), components/energy-balance-card.tsx (NEW), components/quick-log-shelf.tsx (NEW), .claude/context-hints.md (NEW), lib/foods.ts, lib/workouts.ts, app/(tabs)/{index,nutrition,workouts}.tsx, .claude/session-log.md, CLAUDE.md, .claudeignore.
+
+**Decisions:** MET values conservative (under-estimate). Burn chip only when >0. Per-card pending state instead of global. Haptics try/catch. Workout repeat inherits previous name. Repeat banner only when no active workout. Set values never pre-filled (would corrupt analytics).
+
+**Bugs/fixes:** TS2352 on supabase join inference — fixed with `as unknown as` two-step cast (matches existing pattern in useDailyFoodLogs/useFoodLogsRange).
+
+**Verification:** lint clean · tsc clean · iOS bundle 5.25 MB hbc, 1576 modules · on-device tested by user.
+
+**Next:** Phase 2b.5 continued — AI insight cards on Progress (deterministic pattern detection over 2b.3e analytics primitives). Or weekly recap (Pillar 3). Or India moat (Pillar 4).
+
+---
+
+## Checkpoint — 2026-04-26 (Session 7: Phase 2b.5 Step 3 — AI insight cards)
+
+**Done:** Phase 2b.5 Step 3 shipped end-to-end, on-device verified, pushed to origin/main as commit e968509.
+
+**New file — `lib/analytics/insights.ts`:** Deterministic rules engine over 2b.3e primitives. Three pure rules + runner:
+- **R1 maintenance miscalibration** — 14-day flat weight (<50 g/wk abs) AND avg 7-day calorie balance >100 kcal/day. `goal=lose` → warning ("real maintenance ~X kcal higher"); `goal=maintain` → positive ("you have headroom"). Skips `gain`. Requires ≥3 weight points.
+- **R2 workout cadence** — `profile.workout_frequency` enum mapped to target band (1_2→1, 3_4→3, 5_plus→5). Counts `ended_at!=null` workouts in last 7 days. On-track → positive; behind → warning. Hides for `none`.
+- **R3 protein consistency** — days hitting ≥80% of `protein_goal_g` out of 7. ≥5 → positive; ≤2 → warning; 3-4 returns null (no useful copy). Reuses `macroAdherence` from nutrition-trends.
+- **`runInsightRules`** aggregates, drops nulls, sorts warning > positive > neutral via `TONE_RANK`.
+
+**`app/(tabs)/progress.tsx` wiring:** added `useWorkouts(40)` (cache shared with Workouts tab), `useMemo` over `runInsightRules`, top-2 cap. New `InsightCard` helper reuses `<TrendCard>` so visual language matches PaceCard/CalorieContextCard. Section + header hide cleanly when no rule has signal — no orphan title. Added `workouts.refetch()` to `useFocusEffect` + `RefreshControl`.
+
+**Files (4):** lib/analytics/insights.ts (NEW, ~230 lines), app/(tabs)/progress.tsx (+~40 lines), .claude/context-hints.md (Analytics section updated), .claude/session-log.md (live map flipped ✅).
+
+**Decisions:** No LLM yet — deterministic rules first to prove signal/noise ratio. Adding a 4th rule = single-file change (write fn, slot into runner). Top-2 cap keeps the rail scannable; warnings always lead. Reused `<TrendCard>` instead of bespoke surface to match the Pace/CalorieContext visual language directly below. Tone label prefix ("Heads up" / "Nice" / "Note") gives at-a-glance urgency before reading body.
+
+**Bugs/fixes:** None.
+
+**Verification:** lint clean · tsc clean · on-device tested by user (insights section appears with signal, hides when none, sort order correct).
+
+**Blockers:** None new. Carried: apply 0010 seed migration, renumber privacy → 0011, wire Sentry into ErrorBoundary.
+
+**Next:** Phase 2b.5 continued — weekly recap cards (Pillar 3) OR India moat (Pillar 4: cuisine-aware ranking, fasting mode) OR workout templates (Phase 2b.6). User picks.

@@ -86,6 +86,14 @@ function AuthGate() {
         name="profile"
         options={{ headerShown: false, presentation: 'modal' }}
       />
+      {/* Workout-template editor modal (Workouts tab → Templates rail).
+          Single screen handles both create-new and edit-existing via an
+          optional ?id= query param. Sheet presentation matches the rest
+          of the modal stacks (food, measurement, workout, recap, profile). */}
+      <Stack.Screen
+        name="template"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }

@@ -29,6 +29,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { TemplatesRail } from '@/components/templates-rail';
 import { useWorkoutSessionStore } from '@/lib/stores/workout-session';
 import {
   formatDurationShort,
@@ -151,6 +152,15 @@ export default function WorkoutsScreen() {
         {active.data ? (
           <ActiveWorkoutBanner workout={active.data} onResume={onResume} />
         ) : null}
+
+        {/* Templates rail — saved plans the user picks to start a pre-
+            populated session. Slotted between the active banner and the
+            repeat-last shortcut so users with a routine library see them
+            first; the dashed "+" CTA on the rail handles the empty state
+            for users with none. Hidden when an active workout is in flight
+            since "start a new one" doesn't compose with "resume the
+            current one". */}
+        {!active.data ? <TemplatesRail /> : null}
 
         {/* Smart-shelf "repeat last workout" — only renders when there's
             a completed workout AND no active session. When active, the

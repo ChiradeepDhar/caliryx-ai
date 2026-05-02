@@ -59,6 +59,7 @@
 - app/measurement/_layout.tsx           — Measurement modal stack
 - app/recap/_layout.tsx                 — Weekly recap modal stack
 - app/profile/_layout.tsx               — Profile Q&A backfill modal stack
+- app/template/_layout.tsx              — Workout template editor modal stack
 
 ## Food logging
 - app/(tabs)/nutrition.tsx              — Nutrition tab (streak, quick-log shelf, totals, snapshot, meals)
@@ -90,6 +91,41 @@
 - lib/exercises.ts                      — useExerciseSearch, useRecentExercises,
                                            useCreateCustomExercise, EXERCISE_CATEGORY_*
 - lib/stores/workout-session.ts         — Zustand pending-exercises store
+
+## Workout templates (Phase 2b.6 — feature B)
+- app/(tabs)/workouts.tsx               — Mounts <TemplatesRail/> between active banner and
+                                           RepeatLastBanner; hidden during active workouts
+- components/templates-rail.tsx         — Horizontal scroll rail. Tap card → start (haptic +
+                                           per-card busyId spinner) → useStartFromTemplate
+                                           → router.push session. Long-press → Alert with
+                                           Edit/Delete. Trailing dashed-border "+" CTA always
+                                           visible (doubles as empty state).
+- app/template/_layout.tsx              — Modal stack (slide_from_right), single screen
+- app/template/edit.tsx                 — Create / edit. ?id= prefills via useTemplate;
+                                           "+ Add exercise" → /workout/exercise-picker?target=template;
+                                           useFocusEffect drains template-draft store on focus;
+                                           edit-mode save = update parent + delete-then-reinsert
+                                           children (small lists, RLS-safe, avoids unique conflict
+                                           on (template_id, position)); Delete (footer, edit-only).
+- lib/templates.ts                      — useTemplates (summary[] w/ exercise_count +
+                                           first_exercise_names), useTemplate(id) (joined
+                                           detail), useCreateTemplate, useUpdateTemplate,
+                                           useDeleteTemplate, useAddTemplateExercise,
+                                           useUpdateTemplateExercise, useDeleteTemplateExercise,
+                                           useStartFromTemplate (calls useStartWorkout, resets
+                                           workout-session store, addPending each exercise,
+                                           returns { workoutId }).
+- lib/stores/template-draft.ts          — Zustand draft store. State: pending: Exercise[].
+                                           Actions: addPending, removePending, reset.
+                                           Independent instance from workout-session — keeps
+                                           a mid-edit picker from polluting an active workout.
+- app/workout/exercise-picker.tsx       — Reads ?target= param; dispatches addPending to
+                                           workout-session store (default) or template-draft
+                                           store (target='template'). Single dispatch line;
+                                           search/recents/custom CTA unchanged.
+- supabase/migrations/0013_workout_templates.sql — workout_templates + workout_template_exercises
+                                           tables w/ RLS (own + EXISTS-via-parent), FK cascade,
+                                           unique (template_id, position), updated_at trigger.
 
 ## Progress (measurements + chart)
 - app/(tabs)/progress.tsx               — Stats strip, chart, history, pace + correlation cards, insights section
@@ -162,10 +198,17 @@
                                            tap routes to /profile/edit-field?field=fasting_mode
 - lib/foods.ts (CUISINE_PATTERNS,
                 cuisineBoost,
-                applyCuisineRanking)    — Client-side regex sort that bubbles cuisine-matching
+                applyCuisineRanking,
+                CUISINE_LABEL,
+                isCuisineRankingActive)  — Client-side regex sort that bubbles cuisine-matching
                                            foods to the top. Stable (decorate-sort-undecorate
                                            with index tie-break). Zero schema change.
-- app/food/search.tsx                   — Calls useFoodSearch with profile.cuisine_preference
+                                           CUISINE_LABEL + isCuisineRankingActive added in
+                                           Session 11 for the visibility hint row.
+- app/food/search.tsx                   — Calls useFoodSearch with profile.cuisine_preference;
+                                           "Sorted: <region> first" hint row with Disable/
+                                           Re-apply toggle; amber "Regional" pill on each
+                                           boosted FoodRow when ranking is active.
 - supabase/migrations/0011_profile_fasting_mode.sql — Adds fasting_mode (text enum) +
                                            eating_window_start_hour (smallint 0-23)
 
@@ -186,6 +229,7 @@
 - supabase/migrations/0009_*.sql              — 8 expanded Q&A columns
 - supabase/migrations/0010_seed_exercises.sql — Exercise catalog seed (~40 rows)
 - supabase/migrations/0011_profile_fasting_mode.sql — fasting_mode + eating_window_start_hour
+- supabase/migrations/0013_workout_templates.sql — workout_templates + workout_template_exercises (Phase 2b.6 B)
 - types/database.ts                            — Hand-written types
 
 ## IFCT seed pipeline (frozen, in .claudeignore)

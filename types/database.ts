@@ -176,6 +176,33 @@ export type WorkoutSetRow = {
   created_at: string;
 };
 
+// ---------- Workout templates (migration 0013) ----------
+// Saved named plans the user picks from a rail to start a pre-populated session.
+// Mirrors workouts ↔ workout_sets parent/child shape. Targets (sets/reps/weight)
+// are *suggestions* shown when starting from a template — they are NOT pre-filled
+// into actual workout_sets, since pre-filling actuals would corrupt analytics.
+export type WorkoutTemplateRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  notes: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkoutTemplateExerciseRow = {
+  id: string;
+  template_id: string;
+  exercise_id: string;
+  position: number;
+  target_sets: number | null;
+  target_reps: number | null;
+  target_weight_kg: number | null;
+  notes: string | null;
+  created_at: string;
+};
+
 export type MeasurementRow = {
   id: string;
   user_id: string;
@@ -277,6 +304,18 @@ export type Database = {
         Row: WorkoutSetRow;
         Insert: Insertable<WorkoutSetRow, 'workout_id' | 'exercise_id' | 'set_index'>;
         Update: Partial<WorkoutSetRow>;
+        Relationships: [];
+      };
+      workout_templates: {
+        Row: WorkoutTemplateRow;
+        Insert: Insertable<WorkoutTemplateRow, 'user_id' | 'name'>;
+        Update: Partial<WorkoutTemplateRow>;
+        Relationships: [];
+      };
+      workout_template_exercises: {
+        Row: WorkoutTemplateExerciseRow;
+        Insert: Insertable<WorkoutTemplateExerciseRow, 'template_id' | 'exercise_id'>;
+        Update: Partial<WorkoutTemplateExerciseRow>;
         Relationships: [];
       };
       measurements: {

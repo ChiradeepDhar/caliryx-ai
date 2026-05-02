@@ -15,7 +15,7 @@
  * "Create custom" footer pushes to the custom-exercise form which loops
  * back here on save (so the user can immediately pick what they just made).
  */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -37,16 +37,27 @@ import {
   useExerciseSearch,
   useRecentExercises,
 } from '@/lib/exercises';
+import { useTemplateDraftStore } from '@/lib/stores/template-draft';
 import { useWorkoutSessionStore } from '@/lib/stores/workout-session';
 
 export default function ExercisePickerScreen() {
+  // The picker is reused by both the live session and the template editor.
+  // `target` query param dispatches the pick to the right draft store —
+  // kept independent so editing a template mid-session can't pollute the
+  // active workout's pending list (and vice versa).
+  const params = useLocalSearchParams<{ target?: string }>();
+  const target: 'session' | 'template' =
+    params.target === 'template' ? 'template' : 'session';
+
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<ExerciseCategory | null>(null);
 
   const trimmed = query.trim();
   const search = useExerciseSearch(trimmed, category);
   const recents = useRecentExercises();
-  const addPending = useWorkoutSessionStore((s) => s.addPending);
+  const addPendingSession = useWorkoutSessionStore((s) => s.addPending);
+  const addPendingTemplate = useTemplateDraftStore((s) => s.addPending);
+  const addPending = target === 'template' ? addPendingTemplate : addPendingSession;
 
   const showing: 'recents' | 'results' = trimmed.length === 0 ? 'recents' : 'results';
   // For recents we still apply the category filter client-side — the

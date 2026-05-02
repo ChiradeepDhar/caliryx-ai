@@ -110,13 +110,13 @@ reset proj:  npm run reset-project
 - **Auth method**: Email + password with 8-digit email OTP verification (NOT confirmation URL). Also Google OAuth via `expo-auth-session`. Apple sign-in deferred until post-Phase-1.
 - **OTP length**: **8 digits** (Supabase default for recently-provisioned projects). Configured in dashboard → Authentication → Providers → Email → "Email OTP Length". App's `OTP_LENGTH` constant in `app/(auth)/verify.tsx` must stay in sync.
 - **Email template**: Confirm-signup template MUST use `{{ .Token }}` (not `{{ .ConfirmationURL }}`) — ships an 8-digit code instead of a link.
-- **Tables**: `profiles`, `foods`, `food_logs`, `exercises`, `workouts`, `workout_sets`, `measurements`, `progress_photos`, `friendships`, `posts`, `post_likes`.
+- **Tables**: `profiles`, `foods`, `food_logs`, `exercises`, `workouts`, `workout_sets`, `measurements`, `progress_photos`, `friendships`, `posts`, `post_likes`, `workout_templates`, `workout_template_exercises`.
 - **RLS**: Enabled on all user-owned tables; policies written per migration 0001/0002. Profiles privacy migration (originally 0010, now reserved as **0012**) outstanding — closes the HIGH security finding before social ships.
 - **Storage bucket**: `progress-photos` — own-folder RLS, user can CRUD `{userId}/*`.
 - **RPC**: `delete_current_user` (migration 0003 + 0004) — SECURITY DEFINER, cascades via FK to `auth.users`. Caller handles storage cleanup first (Storage API, not direct table writes).
 - **Indexes**: Trigram GIN index on `foods.aliases` (pg_trgm) for fuzzy search across regional-language food names.
 - **Food search**: `ilike` + `or()` over `name + aliases`, filtered by `diet_tag` enum with NULL carveout so custom / OFF-scanned foods stay visible under all filters.
-- **Migrations applied**: 0001–0009. **0010_seed_exercises.sql** (~40-row exercise catalog) and **0011_profile_fasting_mode.sql** (Pillar 4 fasting columns) authored — user must `supabase db push` to apply. Phase 2b.5 features added zero new tables (analytics are pure-function over existing rows).
+- **Migrations applied**: 0001–0009. **0010_seed_exercises.sql** (~40-row exercise catalog), **0011_profile_fasting_mode.sql** (Pillar 4 fasting columns), and **0013_workout_templates.sql** (Phase 2b.6 Feature B — `workout_templates` + `workout_template_exercises` tables w/ RLS, FK cascade, unique (template_id, position), updated_at trigger) authored — user must `supabase db push` to apply. Migration 0012 reserved for the upcoming profiles privacy migration. Phase 2b.5 features added zero new tables (analytics are pure-function over existing rows).
 - **Validation**: zod schemas in `lib/validation/schemas.ts` parse every write path (custom food, food log, profile update, measurement, custom exercise, workout, workout set). `formatZodError` for user-friendly messages.
 - **Error handling**: `components/error-boundary.tsx` wraps the outermost layout; class boundary, resettable, hides stack in prod, Sentry hook ready (not wired).
 
@@ -151,6 +151,8 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 
 **Phase 2b.6 Feature C — Profile-tab Q&A backfill** — `app/profile/{_layout,edit,edit-field}.tsx`, `components/complete-profile-banner.tsx`. Indigo "X of Y answered" banner on the Profile tab routes to a generic single-field editor backed by `EXPANDED_PROFILE_FIELDS` registry in `lib/profile.ts`. Existing accounts that predate migrations 0008/0009 can fill missing answers any time.
 
+**Phase 2b.6 Feature B — Workout templates** — `app/template/{_layout,edit}.tsx`, `components/templates-rail.tsx`, `lib/templates.ts`, `lib/stores/template-draft.ts`, migration `0013_workout_templates.sql`. Saved workout plans as a first-class entity. Templates rail on the Workouts tab (horizontal scroll between active banner and Repeat-last) shows each saved template as a card; tap → `useStartFromTemplate` creates a new workout pre-populated with the template's exercises and routes to the live session. Long-press → Alert with Edit / Delete. Trailing dashed-border "+" CTA always visible (doubles as empty-state affordance). Editor handles both create-new and edit-existing via `?id=` param; reuses the existing `app/workout/exercise-picker.tsx` with `?target=template` to dispatch picks into the dedicated `useTemplateDraftStore` (separate instance from workout-session so mid-edit picking never pollutes an active workout's pending list). Edit-mode save = update parent + delete-then-reinsert children (small lists, RLS-safe, avoids unique conflict on `(template_id, position)`). Targets (sets/reps/weight) display only — actual sets stay empty so analytics aren't corrupted, same principle as Repeat-last.
+
 **Phase 2b.6 Pillar 4 — India moat (cuisine + fasting)**:
 - **Cuisine-weighted ranking** — `CUISINE_PATTERNS` regex map + `applyCuisineRanking` in `lib/foods.ts`. `useFoodSearch` accepts the user's `cuisine_preference` and bubbles matching foods (north_indian → roti/paratha; south_indian → idli/dosa; etc.) to the top. Stable sort (decorate-sort-undecorate, index tie-break). Zero schema change.
 - **Fasting / eating-window** — `lib/fitness/fasting.ts` (pure functions: `fastingStatus`, `formatHour12`, `formatDurationCompact`), `components/fasting-window-card.tsx` (per-minute tick, eating/fasting/inactive states), `EXTRA_PROFILE_FIELDS` registry entry routes through the same edit-field screen. Migration 0011 adds `fasting_mode` text enum + `eating_window_start_hour smallint` columns.
@@ -174,6 +176,8 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 - 0009: 8 expanded Q&A columns on profiles (meals_per_day, cuisine_preference, cooking_time, eat_out_frequency, workout_frequency, sleep_hours, stress_level, biggest_challenge) all nullable with CHECK enums.
 - 0010: exercise catalog seed (~40 rows). Apply via `supabase db push`.
 - 0011: fasting_mode + eating_window_start_hour columns on profiles (Pillar 4 / India moat). Apply via `supabase db push`.
+- 0012: reserved for the upcoming profiles privacy migration (NOT YET written).
+- 0013: workout_templates + workout_template_exercises tables (Phase 2b.6 Feature B) — RLS, FK cascade, unique (template_id, position), updated_at trigger. Apply via `supabase db push`.
 
 **Scripts** — `scripts/build_ifct_seed.js` (frozen, in .claudeignore).
 
@@ -182,10 +186,10 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 ## What is partially built
 - **Exercise catalog** — migration 0010 authored, user must `supabase db push` to apply.
 - **Fasting mode (Pillar 4)** — UI + math shipped; migration 0011 authored, user must `supabase db push` to apply.
+- **Workout templates (Phase 2b.6 Feature B)** — UI + data layer shipped; migration 0013 authored, user must `supabase db push` to apply.
 
 ## What is NOT built yet
 - **Sunday recap push notification** — recap UI shipped, push not wired (`expo-notifications` not installed).
-- **Workout templates (Phase 2b.6)** — repeat-last shipped; saved templates planned.
 - **PR / 1RM tracker** — schema captures sets; analytics not built.
 - **Plate-photo AI** — deferred past Phase 1.
 - **Custom plan generator** — 10 Q&A questions feed this; LLM prompt assembly is Phase-3 work.

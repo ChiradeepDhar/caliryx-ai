@@ -392,6 +392,52 @@ export const workoutSetSchema = z
 
 export type WorkoutSetInput = z.infer<typeof workoutSetSchema>;
 
+// ---------- Workout templates (Phase 2b.6 B, migration 0013) -------------
+//
+// Templates are saved plans the user picks from a rail to start a pre-
+// populated session. Targets (sets/reps/weight) are *suggestions* shown to
+// the user when starting from a template — they are NOT auto-pre-filled into
+// the actual workout_sets, since pre-filling actuals would corrupt analytics.
+
+export const workoutTemplateSchema = z.object({
+  // 60-char name cap — slightly tighter than workouts (80) since templates
+  // are picked from a horizontal rail card and long names truncate ugly.
+  name: boundedString(1, 60, 'Name'),
+  notes: optionalBoundedString(200, 'Notes'),
+});
+
+export type WorkoutTemplateInput = z.infer<typeof workoutTemplateSchema>;
+
+/**
+ * One row in workout_template_exercises. All target fields are optional —
+ * a user can save a template that's just "these 5 exercises" with no
+ * prescriptions, and fill targets later. Bounds are tighter than the live
+ * set schema (no one templates a 999-rep set).
+ */
+export const workoutTemplateExerciseSchema = z
+  .object({
+    exercise_id: z.string().uuid('Invalid exercise reference'),
+    target_sets: z
+      .number()
+      .int('Sets must be a whole number')
+      .min(1, 'Sets must be at least 1')
+      .max(20, 'Sets cap is 20')
+      .nullable()
+      .optional(),
+    target_reps: z
+      .number()
+      .int('Reps must be a whole number')
+      .min(1, 'Reps must be at least 1')
+      .max(100, 'Reps cap is 100')
+      .nullable()
+      .optional(),
+    target_weight_kg: nonNegNumber(500, 'Weight').nullable().optional(),
+    notes: optionalBoundedString(200, 'Notes'),
+  })
+  .strict();
+
+export type WorkoutTemplateExerciseInput = z.infer<typeof workoutTemplateExerciseSchema>;
+
 // ---------- Helper: user-friendly error formatting -----------------------
 
 /**
