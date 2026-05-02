@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FastingWindowCard } from '@/components/fasting-window-card';
 import { MilestoneBanner } from '@/components/milestone-banner';
 import { QuickLogShelf } from '@/components/quick-log-shelf';
 import { StreakBadge } from '@/components/streak-badge';
@@ -122,6 +123,12 @@ export default function NutritionScreen() {
             eligible
           />
         ) : null}
+
+        {/* Fasting / eating-window banner (Pillar 4 — India moat). Renders
+            only when the user has picked a fasting protocol. Tapping it
+            jumps to the per-field editor so they can change protocol
+            without diving through the profile tab. */}
+        <FastingWindowCard />
 
         <View style={styles.card}>
           <Text style={styles.cardLabel}>Calories</Text>

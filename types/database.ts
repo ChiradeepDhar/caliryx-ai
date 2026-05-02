@@ -51,6 +51,13 @@ export type BiggestChallenge =
   | 'inconsistency'
   | 'lack_of_knowledge';
 
+// ---------- Fasting (migration 0011) ----------
+// Pillar 4 / India moat. Many users practice intermittent fasting; we use
+// this enum to drive the eating-window banner on the Nutrition tab and to
+// suppress the "you haven't logged anything today" nudge during fast blocks.
+// 'none' = user explicitly disabled fasting; NULL = never set.
+export type FastingMode = 'none' | '16_8' | '18_6' | '20_4' | 'omad';
+
 export type ProfileRow = {
   id: string;
   username: string | null;
@@ -79,6 +86,12 @@ export type ProfileRow = {
   sleep_hours: SleepHours | null;
   stress_level: StressLevel | null;
   biggest_challenge: BiggestChallenge | null;
+  // Added in migration 0011. NULL = never set; 'none' = explicitly off; the
+  // four fasting protocols drive the Nutrition tab eating-window banner.
+  fasting_mode: FastingMode | null;
+  // Optional override for eating-window start hour (0-23). NULL = derive
+  // from `fasting_mode` defaults (see lib/fitness/fasting.ts).
+  eating_window_start_hour: number | null;
   onboarding_completed_at: string | null;
   created_at: string;
   updated_at: string;

@@ -165,3 +165,39 @@ _Extracted from 50+ messages of conversation history on 2026-04-24._
 **Decisions in effect (new):** Identical streak number across Home/Nutrition/Progress (retention identity); SecureStore for milestone dismissal over profile column; 14-day OLS window for weight trend; 80% macro-adherence threshold; Pace card shows rate not ETA (no `target_weight_kg` column yet); all analytics pure functions — zero new tables, zero new deps.
 
 **Verification:** `npm run lint` clean · `npx tsc --noEmit` clean · `npx expo export --platform ios` produced 5.15 MB .hbc from 1565 modules.
+
+---
+
+## Checkpoint — 2026-04-25 (Session 4)
+
+**Done:** Phase 2b.4 (Workouts) UI shipped end-to-end. Tab rewrite (history list, amber resume banner, Start/Resume CTA, long-press delete). New modal group `app/workout/` with `_layout`, `session`, `exercise-picker`, `custom-exercise`, `details`. Zustand `workout-session` store carries picked-but-uncommitted exercises across picker → session, resets on End. Workout group registered in root `_layout.tsx`.
+
+**Files touched (8):** `app/(tabs)/workouts.tsx`, `app/workout/_layout.tsx`, `app/workout/session.tsx`, `app/workout/exercise-picker.tsx`, `app/workout/custom-exercise.tsx`, `app/workout/details.tsx`, `app/_layout.tsx`, `lib/stores/workout-session.ts`.
+
+**Decisions:** Per-category draft input shapes (strength: reps+kg+RPE; cardio: min+km; mobility: min+reps; sport: min). min→s and km→m conversion at save. Empty-workout auto-discard on End. Single-active-workout invariant enforced via active-check inside `useStartWorkout`. Notes always passed `null` from session form (no UI input yet); schema's transform yields `string|null`. Long-press to delete sets; tap-to-edit deferred.
+
+**Verified:** lint clean · tsc clean · `expo export --platform ios` bundles (5.23 MB hbc, 1572 modules).
+
+**Next:** Apply migration `0010_seed_exercises.sql` and renumber the privacy migration to 0011, then end-to-end test on device. Workout analytics (PRs, volume trend) deferred.
+
+---
+
+## Checkpoint — 2026-04-25 (Session 5: token-savings refactor + Phase 2b.5 product vision)
+
+**Done:** Token-savings architecture landed — future sessions read maps, not source. Then proposed Phase 2b.5 ("The Loop") product strategy.
+
+**Files touched (4):**
+- `.claudeignore` — appended IFCT artefact ignores (data/exports/ifct/, .ifct-tools/, scripts/build_ifct_seed.js, supabase/migrations/0007_seed_ifct_foods.sql)
+- `.claude/context-hints.md` (NEW, ~150 lines) — every feature area → exact file paths
+- `.claude/session-log.md` — prepended "Live architecture map" table (27 rows, status per feature)
+- `CLAUDE.md` — added "Codebase zones" (15 entries, one-line each) + "Key files" top-10 with paths
+
+**Decisions:** Maps in `context-hints.md` are now the single source of truth for "what files do I read for X feature" — explore source only when the map says you must. Live architecture map is the at-a-glance status; updated every checkpoint. `.claudeignore` now blocks the 542-row IFCT migration + frozen seed pipeline from incidental reads.
+
+**Phase 2b.5 proposed:** 4 pillars — (1) kill typing tax (smart shelf, templates, voice/photo); (2) cross-section correlation (live energy balance, dynamic calorie target, AI insight cards, recovery score); (3) Sunday weekly recap with PNG share; (4) India moat (cuisine ranking, fasting mode, native servings). Recommended first batch: pillars 1+2+4+5 (~10 days). Awaiting user pick.
+
+**Verification:** No source touched. Lint/tsc not re-run.
+
+**Blockers:** None new. Carried: apply 0010 seed, renumber privacy → 0011, on-device test of Workouts.
+
+**Next:** User picks Phase 2b.5 scope subset. My recommendation: start with Live energy balance on Home + smart shelf (4 days) — highest impact, zero schema changes.

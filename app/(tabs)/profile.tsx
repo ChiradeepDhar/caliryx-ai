@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CompleteProfileBanner } from '@/components/complete-profile-banner';
 import { useAuth } from '@/lib/auth';
 import { ACTIVITY_LABEL, GOAL_LABEL } from '@/lib/fitness/tdee';
 import { useDeleteAccount, useProfile } from '@/lib/profile';
@@ -87,6 +89,26 @@ export default function ProfileScreen() {
           <View style={styles.avatar} />
           <Text style={styles.email}>{user?.email ?? 'Guest'}</Text>
         </View>
+
+        {/* Q&A backfill entry. Hides itself once every column is set, so
+            users who completed onboarding after migrations 0008+0009 landed
+            never see this card. */}
+        <CompleteProfileBanner />
+
+        {/* Persistent entry into the same modal. Visible even at 100%
+            completeness so users can edit their preferences any time. */}
+        <Pressable
+          style={styles.prefsRow}
+          onPress={() => router.push('/profile/edit')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.prefsEmoji}>⚙️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.prefsLabel}>Preferences</Text>
+            <Text style={styles.prefsSub}>Diet, cuisine, lifestyle</Text>
+          </View>
+          <Text style={styles.prefsChevron}>›</Text>
+        </Pressable>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Goals</Text>
@@ -298,6 +320,21 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontSize: 15, color: '#374151' },
   rowValue: { fontSize: 15, color: '#9ca3af' },
+  prefsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    backgroundColor: '#f9fafb',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#f3f4f6',
+  },
+  prefsEmoji: { fontSize: 22 },
+  prefsLabel: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  prefsSub: { fontSize: 13, color: '#6b7280', marginTop: 2 },
+  prefsChevron: { fontSize: 22, color: '#d1d5db' },
   signOutBtn: {
     borderWidth: 1,
     borderColor: '#fecaca',

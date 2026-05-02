@@ -35,7 +35,7 @@ data/        — IFCT CSV exports + seed artifacts (frozen — in .claudeignore)
 hooks/       — Theme / color-scheme hooks
 lib/         — Business logic (auth, supabase, profile, foods, workouts, exercises, analytics, validation, stores)
 scripts/     — Build/seed scripts (build_ifct_seed.js — frozen)
-supabase/    — SQL migrations (0001–0010)
+supabase/    — SQL migrations (0001–0011)
 types/       — Hand-written DB types (database.ts)
 assets/      — App icons + images
 .github/     — CI config
@@ -58,7 +58,7 @@ _One-line zone descriptions. Do not read a zone unless the task touches it._
 - `lib/stores/`            — Zustand client-state stores (onboarding draft, workout-session draft).
 - `lib/validation/`        — Zod schemas for every DB write path; `formatZodError` helper.
 - `components/`            — Shared UI primitives: pill-select, question-screen, keyboard-done-bar, weight-chart, streak-badge, milestone-banner, trend-card, error-boundary.
-- `supabase/migrations/`   — Append-only SQL migrations 0001–0010 (idempotent, 4-digit prefix).
+- `supabase/migrations/`   — Append-only SQL migrations 0001–0011 (idempotent, 4-digit prefix).
 - `types/`                 — Hand-written DB Row/Insert/Update types.
 - `.claude/`               — Project memory + context hints. Read first.
 
@@ -111,12 +111,12 @@ reset proj:  npm run reset-project
 - **OTP length**: **8 digits** (Supabase default for recently-provisioned projects). Configured in dashboard → Authentication → Providers → Email → "Email OTP Length". App's `OTP_LENGTH` constant in `app/(auth)/verify.tsx` must stay in sync.
 - **Email template**: Confirm-signup template MUST use `{{ .Token }}` (not `{{ .ConfirmationURL }}`) — ships an 8-digit code instead of a link.
 - **Tables**: `profiles`, `foods`, `food_logs`, `exercises`, `workouts`, `workout_sets`, `measurements`, `progress_photos`, `friendships`, `posts`, `post_likes`.
-- **RLS**: Enabled on all user-owned tables; policies written per migration 0001/0002. Profiles privacy migration (originally 0010, now reserved as **0011**) outstanding — closes the HIGH security finding before social ships.
+- **RLS**: Enabled on all user-owned tables; policies written per migration 0001/0002. Profiles privacy migration (originally 0010, now reserved as **0012**) outstanding — closes the HIGH security finding before social ships.
 - **Storage bucket**: `progress-photos` — own-folder RLS, user can CRUD `{userId}/*`.
 - **RPC**: `delete_current_user` (migration 0003 + 0004) — SECURITY DEFINER, cascades via FK to `auth.users`. Caller handles storage cleanup first (Storage API, not direct table writes).
 - **Indexes**: Trigram GIN index on `foods.aliases` (pg_trgm) for fuzzy search across regional-language food names.
 - **Food search**: `ilike` + `or()` over `name + aliases`, filtered by `diet_tag` enum with NULL carveout so custom / OFF-scanned foods stay visible under all filters.
-- **Migrations applied**: 0001–0009. **0010_seed_exercises.sql** (~40-row exercise catalog) authored — user must `supabase db push` to apply. Phase 2b.5 features added zero new tables (analytics are pure-function over existing rows).
+- **Migrations applied**: 0001–0009. **0010_seed_exercises.sql** (~40-row exercise catalog) and **0011_profile_fasting_mode.sql** (Pillar 4 fasting columns) authored — user must `supabase db push` to apply. Phase 2b.5 features added zero new tables (analytics are pure-function over existing rows).
 - **Validation**: zod schemas in `lib/validation/schemas.ts` parse every write path (custom food, food log, profile update, measurement, custom exercise, workout, workout set). `formatZodError` for user-friendly messages.
 - **Error handling**: `components/error-boundary.tsx` wraps the outermost layout; class boundary, resettable, hides stack in prod, Sentry hook ready (not wired).
 
@@ -149,7 +149,13 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 
 **Phase 2b.5 "The Loop"** — live energy balance card (`components/energy-balance-card.tsx` + `lib/fitness/calorie-burn.ts` MET-based estimator + `useTodayBurn`), smart-shelf quick-log nutrition (`components/quick-log-shelf.tsx` + `useRecentLogShortcuts`), smart-shelf workout repeat (`RepeatLastBanner` + `useLastWorkoutExercises`), AI insight cards on Progress, weekly recap card + share (`app/recap/`, `components/weekly-recap-card.tsx`, view-shot → expo-sharing PNG).
 
-**Shared UI** — `components/{pill-select,keyboard-done-bar,question-screen,streak-badge,milestone-banner,trend-card,weight-chart,energy-balance-card,quick-log-shelf,weekly-recap-card,error-boundary}.tsx`, plus legacy expo template components.
+**Phase 2b.6 Feature C — Profile-tab Q&A backfill** — `app/profile/{_layout,edit,edit-field}.tsx`, `components/complete-profile-banner.tsx`. Indigo "X of Y answered" banner on the Profile tab routes to a generic single-field editor backed by `EXPANDED_PROFILE_FIELDS` registry in `lib/profile.ts`. Existing accounts that predate migrations 0008/0009 can fill missing answers any time.
+
+**Phase 2b.6 Pillar 4 — India moat (cuisine + fasting)**:
+- **Cuisine-weighted ranking** — `CUISINE_PATTERNS` regex map + `applyCuisineRanking` in `lib/foods.ts`. `useFoodSearch` accepts the user's `cuisine_preference` and bubbles matching foods (north_indian → roti/paratha; south_indian → idli/dosa; etc.) to the top. Stable sort (decorate-sort-undecorate, index tie-break). Zero schema change.
+- **Fasting / eating-window** — `lib/fitness/fasting.ts` (pure functions: `fastingStatus`, `formatHour12`, `formatDurationCompact`), `components/fasting-window-card.tsx` (per-minute tick, eating/fasting/inactive states), `EXTRA_PROFILE_FIELDS` registry entry routes through the same edit-field screen. Migration 0011 adds `fasting_mode` text enum + `eating_window_start_hour smallint` columns.
+
+**Shared UI** — `components/{pill-select,keyboard-done-bar,question-screen,streak-badge,milestone-banner,trend-card,weight-chart,energy-balance-card,quick-log-shelf,weekly-recap-card,complete-profile-banner,fasting-window-card,error-boundary}.tsx`, plus legacy expo template components.
 
 **Data layer** — `lib/{supabase,auth,profile,foods,workouts,exercises,measurements,query}.ts`, `lib/stores/{onboarding,workout-session}.ts`, `lib/{fitness,nutrition,validation,analytics}/`. React Query for server state, Zustand for draft state, all cache keys scoped by userId.
 
@@ -157,7 +163,7 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 
 **Error boundary** — `components/error-boundary.tsx` outermost layer; resettable, hides stack in prod, Sentry hook ready (not wired).
 
-**Database (migrations 0001–0010)**
+**Database (migrations 0001–0011)**
 - 0001: initial schema — profiles, foods, food_logs, exercises, workouts, workout_sets, measurements, progress_photos, friendships, posts, post_likes + RLS.
 - 0002: onboarding column additions on profiles.
 - 0003 + 0004: `delete_current_user` RPC (SECURITY DEFINER, cascades via auth.users FK).
@@ -167,17 +173,17 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 - 0008: diet_preference + motivation columns on profiles (with CHECK enums).
 - 0009: 8 expanded Q&A columns on profiles (meals_per_day, cuisine_preference, cooking_time, eat_out_frequency, workout_frequency, sleep_hours, stress_level, biggest_challenge) all nullable with CHECK enums.
 - 0010: exercise catalog seed (~40 rows). Apply via `supabase db push`.
+- 0011: fasting_mode + eating_window_start_hour columns on profiles (Pillar 4 / India moat). Apply via `supabase db push`.
 
 **Scripts** — `scripts/build_ifct_seed.js` (frozen, in .claudeignore).
 
 **Memory + tooling** — `CLAUDE.md`, `.claudeignore`, `.claude/{settings.json, session-log.md, security-audit.md, context-hints.md, archive/}`, GitHub repo + CI workflow, eslint/expo-lint clean, tsc clean.
 
 ## What is partially built
-- **Cuisine-aware food search** — `cuisine_preference` column exists, search queries don't read it yet (Pillar 4 of Phase 2b.5).
 - **Exercise catalog** — migration 0010 authored, user must `supabase db push` to apply.
+- **Fasting mode (Pillar 4)** — UI + math shipped; migration 0011 authored, user must `supabase db push` to apply.
 
 ## What is NOT built yet
-- **Profile-tab Q&A backfill** — accounts with `onboarding_completed_at` already set skip new Q&A. No profile-edit surface.
 - **Sunday recap push notification** — recap UI shipped, push not wired (`expo-notifications` not installed).
 - **Workout templates (Phase 2b.6)** — repeat-last shipped; saved templates planned.
 - **PR / 1RM tracker** — schema captures sets; analytics not built.
@@ -186,7 +192,7 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 - **Social features** — friendships/posts/post_likes tables exist; UI not built.
 - **Apple sign-in** — deferred past Phase 1.
 - **Sentry wiring** — ErrorBoundary hook ready; DSN + Sentry SDK install pending.
-- **Profiles privacy migration** — reserved as 0011; closes HIGH security finding before social ships.
+- **Profiles privacy migration** — reserved as 0012; closes HIGH security finding before social ships.
 - **Supabase CLI type generation** — still using hand-written types in `types/database.ts`.
 
 ## Architecture decisions in effect

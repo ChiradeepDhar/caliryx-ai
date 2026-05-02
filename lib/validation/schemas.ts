@@ -95,6 +95,8 @@ export const biggestChallengeSchema = z.enum([
   'inconsistency',
   'lack_of_knowledge',
 ]);
+// Migration 0011 — fasting protocol enum. 'none' = explicitly off.
+export const fastingModeSchema = z.enum(['none', '16_8', '18_6', '20_4', 'omad']);
 export const sexSchema = z.enum(['male', 'female', 'other']);
 export const activityLevelSchema = z.enum([
   'sedentary',
@@ -214,6 +216,16 @@ export const profileUpdateSchema = z
     sleep_hours: sleepHoursSchema.nullable().optional(),
     stress_level: stressLevelSchema.nullable().optional(),
     biggest_challenge: biggestChallengeSchema.nullable().optional(),
+    // Migration 0011: fasting protocol + optional eating-window start hour
+    // (0-23). End hour is derived from the protocol so we don't store both.
+    fasting_mode: fastingModeSchema.nullable().optional(),
+    eating_window_start_hour: z
+      .number()
+      .int('Hour must be a whole number 0-23')
+      .min(0, 'Hour must be 0-23')
+      .max(23, 'Hour must be 0-23')
+      .nullable()
+      .optional(),
     onboarding_completed_at: isoDateSchema.nullable().optional(),
   })
   // Reject any extra keys — defence-in-depth against accidentally writing

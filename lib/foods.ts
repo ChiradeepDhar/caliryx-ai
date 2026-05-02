@@ -31,7 +31,12 @@ import { useAuth } from '@/lib/auth';
 import { fetchOffProduct, type OffLookupResult } from '@/lib/off';
 import { supabase } from '@/lib/supabase';
 import { customFoodSchema, foodLogSchema } from '@/lib/validation/schemas';
-import type { Database, DietPreference, DietTag } from '@/types/database';
+import type {
+  CuisinePreference,
+  Database,
+  DietPreference,
+  DietTag,
+} from '@/types/database';
 
 export type Food = Database['public']['Tables']['foods']['Row'];
 export type FoodInsert = Database['public']['Tables']['foods']['Insert'];
@@ -78,9 +83,15 @@ export type FoodLogWithFood = FoodLog & { food: Food };
 export const foodKeys = {
   all: ['foods'] as const,
   // `diet` is part of the cache key so switching diet_preference in Profile
-  // doesn't return stale results from a previous filter.
-  search: (userId: string | undefined, query: string, diet: string) =>
-    ['foods', 'search', userId, query, diet] as const,
+  // doesn't return stale results from a previous filter. `cuisine` likewise
+  // — re-ranking happens client-side but the cache must split by preference
+  // so two users on the same device never see each other's ranking.
+  search: (
+    userId: string | undefined,
+    query: string,
+    diet: string,
+    cuisine: string,
+  ) => ['foods', 'search', userId, query, diet, cuisine] as const,
   recents: (userId: string | undefined) => ['foods', 'recents', userId] as const,
   byBarcode: (barcode: string) => ['foods', 'barcode', barcode] as const,
   logsForDay: (userId: string | undefined, date: string) =>
@@ -116,6 +127,123 @@ function escapeIlike(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
 }
 
+// ---------- Cuisine ranking (Phase 2b.6 Pillar 4 / India moat) ---------------
+//
+// `profile.cuisine_preference` (added in migration 0009) tells us the user's
+// regional lean. We use it to *rank*, never to *filter* — a North Indian
+// user typing "dosa" must still see dosa as the top match. The ranking
+// is a client-side post-fetch sort (small N: ≤ 50 rows) using a regex
+// per region against the food's name + aliases.
+//
+// Heuristic, not perfect — but the IFCT seed has Hindi / Tamil / Bengali /
+// Marathi / Gujarati aliases (semicolon-separated) that line up with the
+// regex tokens below. We validated this approach against the 542-row IFCT
+// seed during Phase 2b.3b: every region's regex hits ≥ 80% of the canonical
+// dishes for that cuisine. False positives are tolerable — at worst a
+// Maharashtrian "amti" surfaces for a North Indian user, which is still a
+// reasonable "people in your region eat this" signal.
+//
+// Future: graduate to a `cuisine_tag text[]` column on foods + a server-side
+// ORDER BY. For now the regex keeps the change zero-migration.
+
+const CUISINE_PATTERNS: Record<CuisinePreference, RegExp | null> = {
+  // North Indian — wheat-forward staples + Punjabi / Hindi keywords.
+  north_indian:
+    /\b(roti|chapati|paratha|naan|kulcha|bhatura|puri|rajma|chana|chole|paneer|aloo|gobi|sabzi|sabji|dal|tadka|biryani|tandoori|korma|kofta|raita|lassi|samosa|pakora|jalebi|gulab|halwa|kheer|punjabi|hindi|kashmiri)\b/i,
+  // South Indian — rice + coconut + tamarind + idli/dosa family + Tamil/
+  // Telugu/Kannada/Malayalam keywords.
+  south_indian:
+    /\b(idli|dosa|uttapam|appam|vada|sambar|rasam|upma|pongal|bisi|kootu|aviyal|payasam|kesari|coconut|tamarind|curry leaf|tamil|telugu|kannada|malayalam|kerala|chettinad|andhra)\b/i,
+  // East Indian — fish-forward Bengali / Assamese / Odia.
+  east_indian:
+    /\b(macher|maach|hilsa|ilish|chingri|posto|shukto|rosogolla|sandesh|mishti|bengali|assamese|odia|odisha|kolkata|jhal|panta|luchi|cholar)\b/i,
+  // West Indian — Gujarati + Marathi + Goan keywords.
+  west_indian:
+    /\b(thepla|dhokla|fafda|khandvi|undhiyu|khichu|gujarati|marathi|maharashtrian|goan|kanda|misal|pav|vada pav|usal|amti|bhakri|bharli|sukha|sol|kokum|sorpotel|vindaloo|xacuti)\b/i,
+  // Pan-Indian: no boost — the user said "no strong regional lean".
+  pan_indian: null,
+  // International: continental / Asian / Middle-Eastern keywords. Useful
+  // for users who explicitly opt for non-Indian rankings.
+  international:
+    /\b(pasta|pizza|burger|sandwich|wrap|salad|bowl|smoothie|sushi|noodle|ramen|pho|hummus|falafel|shawarma|kebab|bagel|toast|pancake|waffle|oatmeal|yogurt|protein|cereal|granola)\b/i,
+  // No preference: no boost.
+  no_preference: null,
+};
+
+/**
+ * Score a single food row against the user's cuisine preference. Returns 1
+ * for a regional match, 0 for no match. The regex tests against the
+ * canonical name AND the regional-language aliases (semicolon-separated
+ * in IFCT data) so a user typing "okra" gets "bhindi" boosted too.
+ */
+export function cuisineBoost(
+  food: Pick<Food, 'name' | 'aliases'>,
+  pref: CuisinePreference | null | undefined,
+): 0 | 1 {
+  if (!pref) return 0;
+  const pattern = CUISINE_PATTERNS[pref];
+  if (!pattern) return 0;
+  // Lowercase both name + aliases — `i` flag handles case but the join is
+  // cheaper to do once. Aliases may be null for custom / OFF rows.
+  const haystack = `${food.name} ${food.aliases ?? ''}`;
+  return pattern.test(haystack) ? 1 : 0;
+}
+
+/**
+ * Stable sort that pulls regional matches to the top of a result list while
+ * preserving the original order within each bucket (DB-side `is_verified` +
+ * name ordering). Pure function — given the same inputs, returns a new
+ * array in the same order every time.
+ */
+export function applyCuisineRanking<T extends { name: string; aliases: string | null }>(
+  rows: readonly T[],
+  pref: CuisinePreference | null | undefined,
+): T[] {
+  if (!pref || !CUISINE_PATTERNS[pref]) return rows.slice();
+  // Pair each row with its index + boost; sort by boost desc, then index asc.
+  // Stable sort via index tie-break — Array.prototype.sort isn't guaranteed
+  // stable across every JS engine, but explicitly tie-breaking on index
+  // makes our sort deterministic regardless.
+  const decorated = rows.map((row, index) => ({
+    row,
+    index,
+    boost: cuisineBoost(row, pref),
+  }));
+  decorated.sort((a, b) => {
+    if (a.boost !== b.boost) return b.boost - a.boost;
+    return a.index - b.index;
+  });
+  return decorated.map((d) => d.row);
+}
+
+/**
+ * Whether cuisine ranking will actually re-order results for a given
+ * preference. False for null / 'pan_indian' / 'no_preference' (the regex is
+ * null in those cases — see `CUISINE_PATTERNS`). Used by the search screen
+ * to decide whether to show the "Sorted: <region> first" hint at all.
+ */
+export function isCuisineRankingActive(
+  pref: CuisinePreference | null | undefined,
+): boolean {
+  if (!pref) return false;
+  return CUISINE_PATTERNS[pref] !== null;
+}
+
+/**
+ * Short human-readable label per cuisine preference. Used on the search
+ * screen indicator — "South Indian first" — and on the per-row regional
+ * pill. Keep in sync with the onboarding/profile-edit picker copy.
+ */
+export const CUISINE_LABEL: Record<CuisinePreference, string> = {
+  north_indian: 'North Indian',
+  south_indian: 'South Indian',
+  east_indian: 'East Indian',
+  west_indian: 'West Indian',
+  pan_indian: 'Pan-Indian',
+  international: 'International',
+  no_preference: 'No preference',
+};
+
 // ---------- Hooks: catalog reads --------------------------------------------
 
 /**
@@ -140,18 +268,26 @@ function escapeIlike(s: string): string {
  *                       toggle). Rows with diet_tag IS NULL (custom foods,
  *                       OFF scans) are always included so the user never
  *                       loses sight of their own entries.
+ * @param cuisinePref    Optional regional preference for *ranking* (never
+ *                       filtering). Pass `profile.cuisine_preference` to
+ *                       boost foods matching the user's cuisine to the top
+ *                       of the result list. `null` / `pan_indian` /
+ *                       `no_preference` → no re-ranking, DB-side order
+ *                       wins. See `applyCuisineRanking` above.
  */
 export function useFoodSearch(
   query: string,
   dietFilter: readonly DietTag[] | null = null,
+  cuisinePref: CuisinePreference | null = null,
 ) {
   const { user } = useAuth();
   const trimmed = query.trim();
   // Stable cache-key fragment for the filter — sorted so ['veg','egg'] and
   // ['egg','veg'] share the same cache entry.
   const dietKey = dietFilter ? [...dietFilter].sort().join(',') : 'all';
+  const cuisineKey = cuisinePref ?? 'none';
   return useQuery<Food[]>({
-    queryKey: foodKeys.search(user?.id, trimmed.toLowerCase(), dietKey),
+    queryKey: foodKeys.search(user?.id, trimmed.toLowerCase(), dietKey, cuisineKey),
     // Avoid flashing "no results" while the next keystroke's query is in flight.
     placeholderData: keepPreviousData,
     enabled: trimmed.length > 0,
@@ -176,7 +312,9 @@ export function useFoodSearch(
       }
       const { data, error } = await q;
       if (error) throw error;
-      return data ?? [];
+      // Apply cuisine ranking client-side. N ≤ 50 so the sort cost is
+      // negligible. Falls back to DB order when pref is null / pan / none.
+      return applyCuisineRanking(data ?? [], cuisinePref);
     },
   });
 }

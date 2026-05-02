@@ -12,8 +12,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  CUISINE_LABEL,
+  cuisineBoost,
   dietTagsForPreference,
   type Food,
+  isCuisineRankingActive,
   useFoodSearch,
   useRecentFoods,
   type MealType,
@@ -47,12 +50,24 @@ export default function FoodSearchScreen() {
   // searches. `showAll` is a local toggle that lets a veg user peek at
   // non-veg results without changing their profile.
   const [showAll, setShowAll] = useState(false);
+  // Local opt-out for cuisine ranking. Off-by-default (we trust the user's
+  // saved preference), but a session toggle is useful for testing or
+  // browsing outside one's region without flipping the profile column.
+  const [disableCuisineRanking, setDisableCuisineRanking] = useState(false);
   const { data: profile } = useProfile();
   const dietFilter = showAll
     ? null
     : dietTagsForPreference(profile?.diet_preference);
   const recents = useRecentFoods();
-  const search = useFoodSearch(trimmed, dietFilter);
+  // Cuisine ranking is a soft preference: results that match the user's
+  // chosen region (north_indian → roti/paratha; south_indian → idli/dosa;
+  // etc.) bubble to the top, but nothing is filtered out. See
+  // applyCuisineRanking in lib/foods.ts.
+  const cuisinePref = disableCuisineRanking ? null : profile?.cuisine_preference ?? null;
+  const search = useFoodSearch(trimmed, dietFilter, cuisinePref);
+  // Whether the ranking is *actually* doing something. `pan_indian` and
+  // `no_preference` are valid choices that intentionally apply no boost.
+  const cuisineActive = isCuisineRankingActive(cuisinePref);
 
   const showing: 'recents' | 'results' = trimmed.length === 0 ? 'recents' : 'results';
   const data = showing === 'recents' ? recents.data ?? [] : search.data ?? [];
@@ -135,6 +150,27 @@ export default function FoodSearchScreen() {
         </View>
       )}
 
+      {/* Cuisine ranking status line. Visible only when the user's saved
+          cuisine_preference actually triggers a boost (i.e. not pan_indian
+          / no_preference / null). Same UX as the diet row above —
+          transparent + togglable for the session. */}
+      {profile?.cuisine_preference && isCuisineRankingActive(profile.cuisine_preference) && (
+        <View style={styles.dietRow}>
+          <Text style={styles.dietText}>
+            {disableCuisineRanking
+              ? 'Cuisine ranking off'
+              : `Sorted: ${CUISINE_LABEL[profile.cuisine_preference]} first`}
+          </Text>
+          <Pressable
+            onPress={() => setDisableCuisineRanking((v) => !v)}
+            hitSlop={8}>
+            <Text style={styles.dietToggle}>
+              {disableCuisineRanking ? 'Re-apply' : 'Disable'}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
       <Text style={styles.sectionLabel}>{headerLabel}</Text>
 
       <FlatList
@@ -168,7 +204,17 @@ export default function FoodSearchScreen() {
             </View>
           </Pressable>
         }
-        renderItem={({ item }) => <FoodRow food={item} onPress={() => onPickFood(item)} />}
+        renderItem={({ item }) => (
+          <FoodRow
+            food={item}
+            // Only show the regional pill for catalog results (not recents),
+            // and only when the ranking is actually active for this user.
+            regional={
+              showing === 'results' && cuisineActive && cuisineBoost(item, cuisinePref) === 1
+            }
+            onPress={() => onPickFood(item)}
+          />
+        )}
       />
     </SafeAreaView>
   );
@@ -190,14 +236,30 @@ function labelForPref(pref: string | null | undefined): string {
   }
 }
 
-function FoodRow({ food, onPress }: { food: Food; onPress: () => void }) {
+function FoodRow({
+  food,
+  regional = false,
+  onPress,
+}: {
+  food: Food;
+  /** True when this row was boosted by the active cuisine preference. */
+  regional?: boolean;
+  onPress: () => void;
+}) {
   const cals = Math.round(Number(food.calories));
   return (
     <Pressable onPress={onPress} style={styles.row}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.rowName} numberOfLines={1}>
-          {food.name}
-        </Text>
+        <View style={styles.rowNameLine}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {food.name}
+          </Text>
+          {regional ? (
+            <View style={styles.regionalPill}>
+              <Text style={styles.regionalPillText}>Regional</Text>
+            </View>
+          ) : null}
+        </View>
         <Text style={styles.rowSub} numberOfLines={1}>
           {food.brand ? `${food.brand} · ` : ''}
           {food.serving_description ?? `${food.serving_size_g}g`} · {cals} kcal
@@ -286,7 +348,24 @@ const styles = StyleSheet.create({
     borderBottomColor: '#f3f4f6',
     gap: 10,
   },
-  rowName: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  rowNameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rowName: { fontSize: 15, fontWeight: '600', color: '#111827', flexShrink: 1 },
+  regionalPill: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  regionalPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#92400e',
+    letterSpacing: 0.3,
+  },
   rowSub: { fontSize: 13, color: '#6b7280', marginTop: 2 },
   rowChevron: { fontSize: 22, color: '#d1d5db' },
   empty: { paddingVertical: 32, paddingHorizontal: 24, alignItems: 'center' },

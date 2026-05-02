@@ -58,6 +58,7 @@
 - app/workout/_layout.tsx               — Workout modal stack
 - app/measurement/_layout.tsx           — Measurement modal stack
 - app/recap/_layout.tsx                 — Weekly recap modal stack
+- app/profile/_layout.tsx               — Profile Q&A backfill modal stack
 
 ## Food logging
 - app/(tabs)/nutrition.tsx              — Nutrition tab (streak, quick-log shelf, totals, snapshot, meals)
@@ -133,8 +134,40 @@
                    useWeekBurn)         — Today's + week-aggregated burn aggregates
 
 ## Profile tab
-- app/(tabs)/profile.tsx                — Account + sign out + delete account
-- lib/profile.ts                        — useDeleteAccount (storage purge → RPC)
+- app/(tabs)/profile.tsx                — Account + Preferences row + CompleteProfileBanner +
+                                           sign out + delete account
+- lib/profile.ts                        — useDeleteAccount (storage purge → RPC),
+                                           EXPANDED_PROFILE_FIELDS registry,
+                                           EXTRA_PROFILE_FIELDS registry (fasting_mode),
+                                           useProfileCompleteness, getExpandedProfileField,
+                                           getExpandedProfileFieldLabel
+- components/complete-profile-banner.tsx — Card on Profile tab; hides at 100% complete
+
+## Profile-tab Q&A backfill modal (Phase 2b.6 — feature C)
+- app/profile/_layout.tsx               — Modal stack
+- app/profile/edit.tsx                  — Field list + completeness header (X of Y answered)
+                                           + "Optional preferences" section (fasting protocol)
+- app/profile/edit-field.tsx            — Generic single-field editor; reads ?field=<key>
+                                           and renders QuestionScreen with the registry
+                                           options. Upserts via useUpdateProfile. Resolves
+                                           both EXPANDED_PROFILE_FIELDS and EXTRA_PROFILE_FIELDS.
+
+## Pillar 4 — India moat (Phase 2b.6)
+- lib/fitness/fasting.ts                — Pure functions: fastingStatus (eating|fasting|inactive),
+                                           formatHour12, formatDurationCompact;
+                                           FASTING_MODE_LABEL + FASTING_MODE_DESCRIPTION;
+                                           handles midnight-wrap edge cases.
+- components/fasting-window-card.tsx    — Nutrition tab banner; per-minute tick;
+                                           green=eating, slate=fasting, hidden=inactive;
+                                           tap routes to /profile/edit-field?field=fasting_mode
+- lib/foods.ts (CUISINE_PATTERNS,
+                cuisineBoost,
+                applyCuisineRanking)    — Client-side regex sort that bubbles cuisine-matching
+                                           foods to the top. Stable (decorate-sort-undecorate
+                                           with index tie-break). Zero schema change.
+- app/food/search.tsx                   — Calls useFoodSearch with profile.cuisine_preference
+- supabase/migrations/0011_profile_fasting_mode.sql — Adds fasting_mode (text enum) +
+                                           eating_window_start_hour (smallint 0-23)
 
 ## Validation
 - lib/validation/schemas.ts             — customFoodSchema, foodLogSchema,
@@ -152,6 +185,7 @@
 - supabase/migrations/0008_*.sql              — diet_preference + motivation columns
 - supabase/migrations/0009_*.sql              — 8 expanded Q&A columns
 - supabase/migrations/0010_seed_exercises.sql — Exercise catalog seed (~40 rows)
+- supabase/migrations/0011_profile_fasting_mode.sql — fasting_mode + eating_window_start_hour
 - types/database.ts                            — Hand-written types
 
 ## IFCT seed pipeline (frozen, in .claudeignore)

@@ -79,6 +79,13 @@ function AuthGate() {
         name="recap"
         options={{ headerShown: false, presentation: 'modal' }}
       />
+      {/* Profile-tab Q&A backfill modal (Profile tab → Complete profile /
+          Preferences). Hosts the editable field list + the generic
+          single-field editor (?field=<key>). */}
+      <Stack.Screen
+        name="profile"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }
