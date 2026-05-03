@@ -24,7 +24,12 @@
  *        the protein goal. 5+ → positive; ≤2 → warning; middle zone hides
  *        (nothing useful to say).
  *
- * Adding a fourth rule is a single-file change: write the function, slot
+ *   R4 — Lift plateau. The user's strength PR (1RM) on at least one lift
+ *        is more than 6 weeks old AND that lift has ≥3 logged sets — i.e.
+ *        a plateau, not a new movement they tried once. Suggests a deload
+ *        week. Powered by `liftPlateau` in pr-tracker.ts.
+ *
+ * Adding a fifth rule is a single-file change: write the function, slot
  * it into `runInsightRules`. The component layer doesn't need to know what
  * rules exist — it just renders whatever the runner returns.
  */
@@ -35,7 +40,9 @@ import {
   macroAdherence,
   weeklyCalorieBalance,
 } from '@/lib/analytics/nutrition-trends';
+import { liftPlateau } from '@/lib/analytics/pr-tracker';
 import { weightTrend } from '@/lib/analytics/progress-trends';
+import type { WorkoutSetWithExercise } from '@/lib/workouts';
 
 export type InsightTone = 'warning' | 'positive' | 'neutral';
 
@@ -230,6 +237,47 @@ export function proteinConsistency(args: {
 }
 
 /* ------------------------------------------------------------------------- */
+/* R4 — Lift plateau                                                         */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Fires when the user has a strength lift whose last 1RM PR is more than
+ * 42 days (6 weeks) ago AND that lift has at least 3 sets logged. The
+ * "≥3 sets" guard avoids false alarms on a movement the user tried once
+ * and abandoned — that's not a plateau, it's just not their lift.
+ *
+ * One insight at most: the most-stalled lift wins. Listing every stalled
+ * exercise would crowd the rail; surfacing the worst offender is enough
+ * signal to act on. Uses 1RM (not weight or volume) because it combines
+ * both axes — a flat 1RM means genuine non-progression, not just a
+ * different rep scheme.
+ *
+ * Tone: neutral. We don't moralise about plateaus — they're normal, and
+ * the copy steers toward "try a deload" rather than "you're slipping".
+ */
+export function liftPlateauInsight(args: {
+  strengthSets: WorkoutSetWithExercise[] | null | undefined;
+  now?: Date;
+}): Insight | null {
+  const sets = args.strengthSets;
+  if (!sets || sets.length === 0) return null;
+  const stall = liftPlateau(sets, args.now);
+  if (!stall) return null;
+
+  // Round to weeks for the copy — "47 days" reads clinical; "almost 7
+  // weeks" feels like a coach.
+  const weeks = Math.round(stall.daysSinceLastPR / 7);
+  const weeksLabel = `${weeks} week${weeks === 1 ? '' : 's'}`;
+
+  return {
+    id: `lift_plateau_${stall.exerciseName.toLowerCase().replace(/\s+/g, '_')}`,
+    tone: 'neutral',
+    title: `${stall.exerciseName} hasn't PR'd in ${weeksLabel}`,
+    body: `Your est. 1RM on ${stall.exerciseName} hasn't budged in about ${weeksLabel}. A short deload (one week at ~70% intensity) often unlocks the next jump — try it next session.`,
+  };
+}
+
+/* ------------------------------------------------------------------------- */
 /* Runner                                                                    */
 /* ------------------------------------------------------------------------- */
 
@@ -243,6 +291,9 @@ export function runInsightRules(args: {
   measurements: Measurement[] | null | undefined;
   workouts: { started_at: string; ended_at: string | null }[];
   profile: ProfileRow | null | undefined;
+  /** Optional: every strength set the user has ever logged. When omitted
+   *  R4 hides cleanly. Caller passes the result of `useAllStrengthSets`. */
+  strengthSets?: WorkoutSetWithExercise[] | null;
   now?: Date;
 }): Insight[] {
   const candidates: (Insight | null)[] = [
@@ -260,6 +311,10 @@ export function runInsightRules(args: {
     proteinConsistency({
       logs: args.logs,
       profile: args.profile,
+      now: args.now,
+    }),
+    liftPlateauInsight({
+      strengthSets: args.strengthSets,
       now: args.now,
     }),
   ];

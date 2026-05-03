@@ -27,8 +27,8 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Live energy balance    | ✅ shipped (Phase 2b.5) | components/energy-balance-card.tsx, lib/fitness/calorie-burn.ts, lib/workouts.ts (useTodayBurn) |
 | Smart-shelf nutrition  | ✅ shipped (Phase 2b.5) | components/quick-log-shelf.tsx, lib/foods.ts (useRecentLogShortcuts) |
 | Smart-shelf workouts   | ✅ shipped (Phase 2b.5) | app/(tabs)/workouts.tsx (RepeatLastBanner), lib/workouts.ts (useLastWorkoutExercises) |
-| AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1/R2/R3), app/(tabs)/progress.tsx |
-| Personal Records (PRs) | 🟡 partial (Phase 2b.7) | lib/analytics/pr-tracker.ts, lib/workouts.ts (useAllStrengthSets), app/workout/{session,details}.tsx, app/(tabs)/progress.tsx (Personal records section) |
+| AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1–R4: R4 plateau added 2b.7), app/(tabs)/progress.tsx |
+| Personal Records (PRs) | ✅ shipped (Phase 2b.7) | lib/analytics/pr-tracker.ts, lib/workouts.ts (useAllStrengthSets), app/workout/{session,details}.tsx, app/(tabs)/progress.tsx (Personal records section), components/weekly-recap-card.tsx (PR statline + footer copy) |
 | Weekly recap + share   | ✅ shipped (Phase 2b.5) | lib/analytics/weekly-recap.ts, components/weekly-recap-card.tsx, app/recap/, lib/workouts.ts (useWeekBurn) |
 | IFCT food catalog (542)| ✅ shipped              | supabase/migrations/0007_*.sql, scripts/build_ifct_seed.js |
 | Indian food seed       | ✅ shipped              | supabase/migrations/0006_seed_indian_foods.sql |
@@ -69,34 +69,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-04-26 (Session 8: Phase 2b.5 Pillar 3 — Weekly recap + share)
-
-**Done:** Pillar 3 of Phase 2b.5 shipped end-to-end, on-device verified, pushed to origin/main as commit 3731d8b. Banner on Home, modal at `/recap`, Share button captures the hero card as PNG and routes through the system share sheet.
-
-**New file — `lib/analytics/weekly-recap.ts`:** Pure Mon-Sun aggregator (device-local tz). `currentWeekWindow` uses `dow === 0 ? -6 : 1 - dow` so Sunday correctly resolves to end-of-current-week, not start-of-next. `buildWeeklyRecap` reuses 2b.3e primitives — `dailyTotalsWithinWindow` for trailing-7 anchored on week end, `loggingStreak` + `bestStreak` for streak fields, `macroAdherence` for protein hit-days. Weight anchoring falls back to last point before window when no in-window weigh-in (so user sees "no change" rather than empty tile). Single `WeeklyRecap` shape feeds both banner + hero — single source of truth, screenshots match in-app pixels.
-
-**New file — `components/weekly-recap-card.tsx`:** Two variants over the same shape. `WeeklyRecapBanner` (compact dark slate, 3 tiles, taps → modal). `WeeklyRecapHero` (forwardRef'd `<View>`, 360px wide for deterministic capture, 4-tile grid + protein statline + Calify brand footer). Shared formatters (`formatKgDelta`, `formatCalDelta`, `formatBurnTotal`) and `weightDeltaTone` keep banner ↔ hero parity. `isRecapWorthShowing` hides banner on empty weeks (no logs / no workouts / |weightDelta| < 0.05) — no "0 / 0 / 0" wall for new users.
-
-**New files — `app/recap/_layout.tsx` + `app/recap/index.tsx`:** Modal stack with view-shot → expo-sharing flow. `captureRef(heroRef, { format: 'png', quality: 1, result: 'tmpfile' })` then `Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png' })`. Loading guard waits for measurements + logs + workouts before rendering hero so captured PNG never ships with "—" tiles. `Sharing.isAvailableAsync()` pre-check shows alert on simulators without share extensions.
-
-**`lib/workouts.ts` wiring:** added `workoutKeys.weekBurn` cache key + `useWeekBurn(weightKg, windowStart?)` hook. Window-scoped query, sums `estimateWorkoutKcal` per completed workout via `groupSetsByWorkout`. Returns `{ kcal, workoutCount }`.
-
-**`app/(tabs)/index.tsx` + `app/_layout.tsx` wiring:** `<WeeklyRecapBanner>` slotted between `<EnergyBalanceCard>` and macro row on Home, `onPress` pushes `/recap`. Recap registered in root Stack as `presentation: 'modal'`. Home now fetches measurements + workouts + weekBurn (previously only Progress/Workouts tabs) — react-query cache shared, cost paid once.
-
-**Files (10):** lib/analytics/weekly-recap.ts (NEW, ~230 lines), components/weekly-recap-card.tsx (NEW, ~330 lines), app/recap/_layout.tsx (NEW), app/recap/index.tsx (NEW, ~190 lines), lib/workouts.ts (+useWeekBurn ~80 lines), app/(tabs)/index.tsx (+~30 lines), app/_layout.tsx (+modal route), package.json (+react-native-view-shot@4.0.3, +expo-sharing@~14.0.8), .claude/context-hints.md (recap section + Home/Navigation updates), .claude/session-log.md (live map flipped ✅).
-
-**Decisions:** Single `WeeklyRecap` shape for both banner + hero — guarantees screenshots match in-app pixels. View-shot over canvas re-implementation — capturing the literal rendered view means no "what they saw vs what their friends see" disconnect. expo-sharing over custom share message — native share sheet handles every app's permission edge cases. 360px fixed-width hero so captured PNG doesn't vary by device pixel ratio. `isRecapWorthShowing` empty-state guard so brand-new users don't see a wall of zeros. Weight fallback to pre-window reading so "no change" beats empty tile.
-
-**Bugs/fixes:** None.
-
-**Verification:** lint clean · tsc clean · on-device tested by user (banner appears, modal opens, hero renders, share sheet works, captured PNG matches in-app render).
-
-**Blockers:** None new. Carried: apply 0010 seed migration, renumber privacy → 0011, wire Sentry into ErrorBoundary.
-
-**Next:** Phase 2b.5 → Pillar 4 (India moat — cuisine-aware ranking, fasting mode) OR Phase 2b.6 (workout templates) OR Profile-tab Q&A backfill OR Sunday push notification for recap.
 
 ---
 
@@ -212,3 +184,37 @@ Added styles: `rowNameLine` (flexDirection row), `regionalPill` (amber bg #fef3c
 **Blockers:** None new. Carried: apply migrations 0010 + 0011 + 0013 via `supabase db push`, renumber/author privacy migration → 0012, wire Sentry into ErrorBoundary.
 
 **Next:** On-device test of templates feature (per the verification checklist in the plan), then commit + push to GitHub.
+
+---
+
+## Checkpoint — 2026-05-03 (Session 13: Phase 2b.7 — PR / 1RM tracker + 4 loop enhancements)
+
+**Done:** Phase 2b.7 shipped end-to-end at the code layer. Strength PR tracker over existing `workout_sets` — zero schema change, pure-function analytics in the same lineage as Phase 2b.3e/2b.5. Three PR types tracked per exercise (heaviest weight, best Epley 1RM, best single-set volume) so users who train high-rep/hypertrophy aren't under-celebrated. Two-commit ship: core (`de2c630` — analytics + hook + session/details/progress wiring) and loops (this session — R4 plateau insight + weekly-recap PR tile).
+
+**New file — `lib/analytics/pr-tracker.ts` (~480 lines):** Pure functions over `WorkoutSetWithExercise[]`. `epley1RM(w, r)` → 1RM estimate (collapse to weight when reps=1). `setPRTypes(set, prior)` per-set predicate returning the 0–3 PR types broken. `prSetIds(sets)` → `Set<string>` of badge-eligible set IDs (single-pass walk through chronologically-sorted strength sets). `bestEverByExercise(sets)` → `Map<exerciseId, LiftPRSummary>` with bestWeightKg + bestWeightReps + est1RM + bestVolumeKg + achievedAt anchored on the 1RM-record. `detectNewPRs({priorSets, currentSets})` → `PRRecord[]` for the session-end celebration; collapses multiple PR-breaking sets in the same workout to one record per (exercise × type). `formatPRLine(pr)` → human-readable "Bench Press — new PR: 85 kg × 3 (was 82.5 kg)". `volumeForWorkout` / `volumeForExerciseInWorkout` for the cheap volume bonus. `weeklyPRCount(sets, start, end)` → count of PR-breaking sets inside a window (powers the weekly-recap tile). `liftPlateau(sets, now, threshold=42)` → most-stalled lift with ≥3 sets and ≥6 weeks since last 1RM PR (powers R4). `topRecentPRs(map, limit=5)` for the Personal Records section.
+
+**Modified — `lib/workouts.ts`:** New `workoutKeys.allStrengthSets` user-scoped cache key + `useAllStrengthSets()` hook. Single joined query (`*, exercise:exercises(*)`), strength filter applied client-side (Supabase doesn't easily filter on joined relation). Invalidated by `useAddSet` / `useUpdateSet` / `useDeleteSet` so a freshly-logged PR refreshes everywhere immediately.
+
+**Save-time celebration — `app/workout/session.tsx`:** Snapshots `allStrengthQ.data` BEFORE `endMutation.mutateAsync` (because useEndWorkout invalidates the cache on success — comparing post-await would compare the workout to itself). Filters out the current workout's own sets to form `priorSets`. After successful end (and only when result != null — i.e. not the empty-workout cleanup path), runs `detectNewPRs`, fires success haptic, shows Alert with "🏆 N new PRs!" header + each line via `formatPRLine`. Single "Nice" button dismisses to root.
+
+**🏆 badges — `app/workout/details.tsx`:** Computes `prSetIds` over the all-strength cache (memoised). Each set row whose id is in the set gets an amber wash background + an amber pill ("🏆 PR"). Subtle visual change so the badge reads at a glance without making the table noisy.
+
+**Personal Records section — `app/(tabs)/progress.tsx`:** Top-5 recent PRs slotted between weight milestones and the chart. New `PRRow` component with trophy + exercise name + "{kg} × {reps} · est. 1RM {kg}" subline + relative date pill ("3d ago", "last week", "2mo ago"). Section + heading hide cleanly when the user has no strength history. `useFocusEffect` + RefreshControl both refetch the cache.
+
+**R4 plateau insight — `lib/analytics/insights.ts`:** New `liftPlateauInsight({strengthSets, now})` rule. Most-stalled strength lift with ≥3 sets logged AND last 1RM PR ≥6 weeks old. Tone neutral; copy steers toward "try a deload week" rather than scolding. Wired into `runInsightRules` as the 4th candidate; takes optional `strengthSets` arg (hides cleanly when caller doesn't pass it). Progress-tab consumer now feeds `allStrength.data` into the runner. Header doc updated to describe R4.
+
+**Weekly recap PR tile — `lib/analytics/weekly-recap.ts` + `components/weekly-recap-card.tsx`:** New `prsThisWeek: number` field on the `WeeklyRecap` shape, populated via `weeklyPRCount` when the optional `strengthSets` arg is passed. `isRecapWorthShowing` now also returns true when `prsThisWeek > 0` (a strength-only user with no food logs / no weigh-ins still earned a recap). Banner footer copy: "🏆 N PRs this week · tap to share" replaces the "X kcal burned" line when at least one PR landed. Hero gets a new statline alongside the protein one: "🏆 N new lifetime PRs this week". Both Home (`app/(tabs)/index.tsx`) and recap modal (`app/recap/index.tsx`) callers updated to pass `strengthSets` from `useAllStrengthSets`.
+
+**Files (10 modified + 1 new):** lib/analytics/pr-tracker.ts (NEW ~480 lines), lib/workouts.ts (+useAllStrengthSets + 3 invalidations), lib/analytics/insights.ts (R4 rule + runner extension + import), lib/analytics/weekly-recap.ts (+prsThisWeek + import), components/weekly-recap-card.tsx (banner footer + hero PR statline + isRecapWorthShowing), app/workout/session.tsx (celebration), app/workout/details.tsx (🏆 badges + styles), app/(tabs)/progress.tsx (Personal Records section + PRRow + relative-date helper + insights wiring), app/(tabs)/index.tsx (strengthSets → recap), app/recap/index.tsx (strengthSets → recap), .claude/context-hints.md + .claude/session-log.md (live arch map + Personal Records section).
+
+**Decisions:** Three PR types not one — high-rep / volume work is genuine progress; tracking only "heaviest weight" under-celebrates hypertrophy lifters. Strength-only first cut — cardio "PRs" (5K time, longest run) need distance/pace math and a different module. Personal Records sorted by recency (not raw weight) — fresh PRs are the "look what you just did" signal worth showing; a 6-month-old deadlift max isn't actionable. Snapshot-before-mutate pattern in session.tsx — comparing to the post-invalidation refetch would compare the workout to itself, fire false negatives. Delete-then-recompute on `useDeleteSet` — removing a PR-breaking set should un-set its PR. R4 takes optional `strengthSets` so the runner stays backwards-compatible (callers who don't pass it just don't get R4). 1RM (not weight or volume) anchors `liftPlateau` because flat 1RM means genuine non-progression — flat weight + climbing reps is still progress. Banner footer rotation: PR copy beats burn-kcal copy when both are available — the trophy is the more emotive signal.
+
+**Bugs/fixes:** None.
+
+**Verification:** lint clean · tsc clean (mid-checkpoint and final). Awaiting on-device test of: (1) save-time celebration fires on a heavier-than-ever bench set; (2) 🏆 pills render correctly on details for that workout; (3) Personal Records section appears with the new PR at the top; (4) R4 surfaces after 6 weeks of no PR on a tracked lift; (5) weekly recap banner footer + hero statline reflect this week's PR count.
+
+**Mid-checkpoint commit:** `de2c630` — "Phase 2b.7 (1/2) — PR + volume analytics core" — pushed to origin/main. 7 files (1 new + 6 modified), +799 / −11.
+
+**Blockers:** None new. Carried: apply migrations 0010 + 0011 + 0013 via `supabase db push`, author privacy migration as 0012, wire Sentry into ErrorBoundary.
+
+**Next:** On-device verification of the 5 PR surfaces, then ship the loops commit (R4 plateau + weekly-recap PR tile). Beyond Phase 2b.7: Sunday recap push notification (small), or privacy migration 0012 (security; clears long-standing carry-forward), or per-exercise lift sparkline on workout details (deepens PR feature).

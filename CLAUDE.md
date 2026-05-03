@@ -140,16 +140,19 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 
 **Measurements** (modal stack, Phase 2b.3d) — `app/measurement/{add,_layout}.tsx`, `lib/measurements.ts`, `components/weight-chart.tsx` (pure-RN sparkline, no SVG). Weight + body-fat + 5 tape fields + notes; zod validation; long-press delete.
 
-**Analytics + retention** (Phase 2b.3e + 2b.5, all pure functions, no I/O):
+**Analytics + retention** (Phase 2b.3e + 2b.5 + 2b.7, all pure functions, no I/O):
 - `lib/analytics/streaks.ts` — loggingStreak (yesterday-grace), bestStreak, streakAtRisk, milestones.
 - `lib/analytics/nutrition-trends.ts` — dailyTotalsWithinWindow, weeklyCalorieAverage/Balance, adherencePct, macroAdherence, weeklySummary.
 - `lib/analytics/progress-trends.ts` — weightTrend (14-day OLS), paceEstimate, detectWeightMilestones.
-- `lib/analytics/insights.ts` — deterministic R1/R2/R3 rules engine (maintenance miscalibration, workout cadence, protein consistency).
-- `lib/analytics/weekly-recap.ts` — Mon-Sun aggregator, currentWeekWindow, buildWeeklyRecap.
+- `lib/analytics/insights.ts` — deterministic R1–R4 rules engine (maintenance miscalibration, workout cadence, protein consistency, lift plateau).
+- `lib/analytics/weekly-recap.ts` — Mon-Sun aggregator, currentWeekWindow, buildWeeklyRecap (Phase 2b.7 added `prsThisWeek` field).
+- `lib/analytics/pr-tracker.ts` — Phase 2b.7 strength PR + volume tracker. epley1RM, setPRTypes, prSetIds, bestEverByExercise, detectNewPRs, formatPRLine, volumeForWorkout/Exercise, weeklyPRCount, liftPlateau, topRecentPRs.
 
 **Phase 2b.5 "The Loop"** — live energy balance card (`components/energy-balance-card.tsx` + `lib/fitness/calorie-burn.ts` MET-based estimator + `useTodayBurn`), smart-shelf quick-log nutrition (`components/quick-log-shelf.tsx` + `useRecentLogShortcuts`), smart-shelf workout repeat (`RepeatLastBanner` + `useLastWorkoutExercises`), AI insight cards on Progress, weekly recap card + share (`app/recap/`, `components/weekly-recap-card.tsx`, view-shot → expo-sharing PNG).
 
 **Phase 2b.6 Feature C — Profile-tab Q&A backfill** — `app/profile/{_layout,edit,edit-field}.tsx`, `components/complete-profile-banner.tsx`. Indigo "X of Y answered" banner on the Profile tab routes to a generic single-field editor backed by `EXPANDED_PROFILE_FIELDS` registry in `lib/profile.ts`. Existing accounts that predate migrations 0008/0009 can fill missing answers any time.
+
+**Phase 2b.7 — PR / 1RM tracker + loop enhancements** — `lib/analytics/pr-tracker.ts` (NEW, ~480 lines), `lib/workouts.ts` (+`useAllStrengthSets` user-scoped cache key, invalidated by add/update/delete-set hooks), `app/workout/session.tsx` (save-time `detectNewPRs` celebration: success haptic + Alert listing each PR via `formatPRLine`; snapshots strength history BEFORE mutating since `useEndWorkout` invalidates the cache on success), `app/workout/details.tsx` (🏆 amber pills on PR-breaking set rows via `prSetIds`), `app/(tabs)/progress.tsx` (Personal Records section: top-5 lifts sorted by recency with relative-date pills; hides cleanly with no strength history). Three PR types per exercise — heaviest weight, best Epley 1RM, best single-set volume — so high-rep / hypertrophy work isn't under-celebrated. Loop enhancements: R4 `liftPlateauInsight` rule in the insights engine (most-stalled lift with ≥3 sets and ≥6 weeks since last 1RM PR → suggests deload), `WeeklyRecap.prsThisWeek` field on the recap shape (powered by `weeklyPRCount`) surfaces as a hero statline + banner footer copy. Strength-category only; cardio/mobility/sport return zero/empty. Zero schema change.
 
 **Phase 2b.6 Feature B — Workout templates** — `app/template/{_layout,edit}.tsx`, `components/templates-rail.tsx`, `lib/templates.ts`, `lib/stores/template-draft.ts`, migration `0013_workout_templates.sql`. Saved workout plans as a first-class entity. Templates rail on the Workouts tab (horizontal scroll between active banner and Repeat-last) shows each saved template as a card; tap → `useStartFromTemplate` creates a new workout pre-populated with the template's exercises and routes to the live session. Long-press → Alert with Edit / Delete. Trailing dashed-border "+" CTA always visible (doubles as empty-state affordance). Editor handles both create-new and edit-existing via `?id=` param; reuses the existing `app/workout/exercise-picker.tsx` with `?target=template` to dispatch picks into the dedicated `useTemplateDraftStore` (separate instance from workout-session so mid-edit picking never pollutes an active workout's pending list). Edit-mode save = update parent + delete-then-reinsert children (small lists, RLS-safe, avoids unique conflict on `(template_id, position)`). Targets (sets/reps/weight) display only — actual sets stay empty so analytics aren't corrupted, same principle as Repeat-last.
 
@@ -190,7 +193,6 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 
 ## What is NOT built yet
 - **Sunday recap push notification** — recap UI shipped, push not wired (`expo-notifications` not installed).
-- **PR / 1RM tracker** — schema captures sets; analytics not built.
 - **Plate-photo AI** — deferred past Phase 1.
 - **Custom plan generator** — 10 Q&A questions feed this; LLM prompt assembly is Phase-3 work.
 - **Social features** — friendships/posts/post_likes tables exist; UI not built.

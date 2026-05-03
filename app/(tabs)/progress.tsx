@@ -128,8 +128,11 @@ export default function ProgressScreen() {
         measurements: measurements.data,
         workouts: workouts.data ?? [],
         profile: profile ?? null,
+        // R4 lift-plateau rule consumes the all-time strength history.
+        // Cache is shared with the Personal Records section above.
+        strengthSets: allStrength.data ?? null,
       }),
-    [range.data, measurements.data, workouts.data, profile],
+    [range.data, measurements.data, workouts.data, profile, allStrength.data],
   );
   const topInsights = useMemo(() => insights.slice(0, 2), [insights]);
 

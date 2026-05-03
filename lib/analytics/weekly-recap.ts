@@ -32,7 +32,9 @@ import {
   weeklyCalorieAverage,
   macroAdherence,
 } from '@/lib/analytics/nutrition-trends';
+import { weeklyPRCount } from '@/lib/analytics/pr-tracker';
 import { toWeightPoints } from '@/lib/analytics/progress-trends';
+import type { WorkoutSetWithExercise } from '@/lib/workouts';
 
 /* ------------------------------------------------------------------------- */
 /* Window helpers                                                            */
@@ -140,6 +142,12 @@ export type WeeklyRecap = {
    * protein goal isn't set on profile.
    */
   proteinHitDays: number | null;
+
+  /**
+   * Number of strength PR-breaking sets logged in the window (Phase 2b.7).
+   * 0 when no strength data was passed or no PR fell inside the week.
+   */
+  prsThisWeek: number;
 };
 
 /* ------------------------------------------------------------------------- */
@@ -158,6 +166,9 @@ export function buildWeeklyRecap(args: {
   measurements: Measurement[] | null | undefined;
   workouts: { started_at: string; ended_at: string | null }[];
   profile: ProfileRow | null | undefined;
+  /** Optional all-time strength sets — used by Phase 2b.7 to count PRs in
+   *  the window. When omitted, prsThisWeek defaults to 0. */
+  strengthSets?: WorkoutSetWithExercise[] | null;
   /** Explicit window — defaults to currentWeekWindow(now). */
   window?: { start: Date; end: Date };
   now?: Date;
@@ -246,6 +257,14 @@ export function buildWeeklyRecap(args: {
       adh.protein != null ? Math.round(adh.protein * days) : null;
   }
 
+  // ----- PRs in window (Phase 2b.7) ------------------------------------
+  // Single-pass walk through full strength history; count distinct PR-
+  // breaking sets that fall in [windowStart, windowEnd]. Strength-only;
+  // pure function from pr-tracker.ts.
+  const prsThisWeek = args.strengthSets
+    ? weeklyPRCount(args.strengthSets, win.start, win.end)
+    : 0;
+
   return {
     windowStart: win.start,
     windowEnd: win.end,
@@ -260,5 +279,6 @@ export function buildWeeklyRecap(args: {
     streakAtEnd,
     streakBest: streakBestVal,
     proteinHitDays,
+    prsThisWeek,
   };
 }

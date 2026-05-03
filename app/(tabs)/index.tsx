@@ -12,7 +12,12 @@ import { useDailyFoodLogs, useFoodLogsRange } from '@/lib/foods';
 import { useLatestMeasurement, useMeasurements } from '@/lib/measurements';
 import { MEAL_LABEL, macrosForLog, totalsForDay } from '@/lib/nutrition/totals';
 import { useProfile } from '@/lib/profile';
-import { useTodayBurn, useWeekBurn, useWorkouts } from '@/lib/workouts';
+import {
+  useAllStrengthSets,
+  useTodayBurn,
+  useWeekBurn,
+  useWorkouts,
+} from '@/lib/workouts';
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -56,6 +61,9 @@ export default function HomeScreen() {
   const { data: measurements } = useMeasurements(60);
   const { data: weekWorkouts } = useWorkouts(40);
   const { data: weekBurn } = useWeekBurn(latestMeasurement?.weight_kg ?? null);
+  // Phase 2b.7: feed strength history into the recap so the banner can
+  // count this week's PRs. Cache shared with Progress + workout details.
+  const { data: strengthSets } = useAllStrengthSets();
   const recap = useMemo(
     () =>
       buildWeeklyRecap({
@@ -63,8 +71,9 @@ export default function HomeScreen() {
         measurements,
         workouts: weekWorkouts ?? [],
         profile: profile ?? null,
+        strengthSets,
       }),
-    [rangeLogs, measurements, weekWorkouts, profile],
+    [rangeLogs, measurements, weekWorkouts, profile, strengthSets],
   );
 
   const recent = useMemo(() => (logs ?? []).slice(-3).reverse(), [logs]);

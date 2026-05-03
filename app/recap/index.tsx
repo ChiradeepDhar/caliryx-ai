@@ -41,7 +41,7 @@ import { buildWeeklyRecap } from '@/lib/analytics/weekly-recap';
 import { useFoodLogsRange } from '@/lib/foods';
 import { useLatestMeasurement, useMeasurements } from '@/lib/measurements';
 import { useProfile } from '@/lib/profile';
-import { useWeekBurn, useWorkouts } from '@/lib/workouts';
+import { useAllStrengthSets, useWeekBurn, useWorkouts } from '@/lib/workouts';
 
 export default function WeeklyRecapModal() {
   const { data: profile } = useProfile();
@@ -50,6 +50,8 @@ export default function WeeklyRecapModal() {
   const range = useFoodLogsRange(7);
   const workouts = useWorkouts(40);
   const burn = useWeekBurn(latest.data?.weight_kg ?? null);
+  // Phase 2b.7: PR-this-week tile on the hero.
+  const strengthSets = useAllStrengthSets();
 
   // Capture target. We attach a ref to the hero `<View>`; on Share, the
   // ref is passed to view-shot's captureRef which returns a file:// URI.
@@ -63,8 +65,9 @@ export default function WeeklyRecapModal() {
         measurements: measurements.data,
         workouts: workouts.data ?? [],
         profile: profile ?? null,
+        strengthSets: strengthSets.data ?? null,
       }),
-    [range.data, measurements.data, workouts.data, profile],
+    [range.data, measurements.data, workouts.data, profile, strengthSets.data],
   );
 
   const loading =

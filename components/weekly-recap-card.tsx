@@ -105,6 +105,9 @@ export function isRecapWorthShowing(recap: WeeklyRecap): boolean {
   if (recap.daysLogged > 0) return true;
   if (recap.workoutCount > 0) return true;
   if (recap.weightDeltaKg != null && Math.abs(recap.weightDeltaKg) >= 0.05) return true;
+  // A PR alone is enough — even a strength-only user with no food logs and
+  // no weigh-ins still earned a recap when they hit a lifetime best.
+  if (recap.prsThisWeek > 0) return true;
   return false;
 }
 
@@ -145,9 +148,11 @@ export function WeeklyRecapBanner({
 
       <View style={bannerStyles.footerRow}>
         <Text style={bannerStyles.footerHint}>
-          {burnKcal != null && burnKcal > 0
-            ? `${formatBurnTotal(burnKcal)} burned · tap to share`
-            : 'Tap to see the full week and share'}
+          {recap.prsThisWeek > 0
+            ? `🏆 ${recap.prsThisWeek} PR${recap.prsThisWeek === 1 ? '' : 's'} this week · tap to share`
+            : burnKcal != null && burnKcal > 0
+              ? `${formatBurnTotal(burnKcal)} burned · tap to share`
+              : 'Tap to see the full week and share'}
         </Text>
         <Text style={bannerStyles.chevron}>›</Text>
       </View>
@@ -269,6 +274,23 @@ export const WeeklyRecapHero = forwardRef<View, HeroProps>(
                 {recap.proteinHitDays}/7
               </Text>{' '}
               days
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Phase 2b.7 PR tile — only renders when the user broke at least
+            one lifetime best this week. Slotted alongside the protein
+            statline (same visual weight) so the recap reads as a single
+            achievement strip rather than splitting strength + nutrition
+            into separate hierarchies. */}
+        {recap.prsThisWeek > 0 ? (
+          <View style={heroStyles.statline}>
+            <Text style={heroStyles.statlineText}>
+              🏆{'  '}
+              <Text style={heroStyles.statlineEmph}>
+                {recap.prsThisWeek}
+              </Text>{' '}
+              new lifetime PR{recap.prsThisWeek === 1 ? '' : 's'} this week
             </Text>
           </View>
         ) : null}
