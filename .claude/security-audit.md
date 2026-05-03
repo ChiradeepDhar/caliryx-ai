@@ -16,8 +16,8 @@ _Snapshot: 2026-04-24. Audited by agent under "production-grade security pass."_
 
 | # | Severity | Area | Finding |
 |---|----------|------|---------|
-| 1 | **HIGH** | profiles RLS | `profiles are readable using (true)` — every authenticated user can read every other user's full profile row (DOB, height, weight goal, diet preference, all 8 Q&A answers, motivation, biggest_challenge). |
-| 2 | MEDIUM | Storage posture | No migration codifies the `progress-photos` bucket policies. They live in the Supabase dashboard, making them vulnerable to accidental UI clicks and invisible in code review. |
+| 1 | **HIGH** | profiles RLS | `profiles are readable using (true)` — every authenticated user can read every other user's full profile row (DOB, height, weight goal, diet preference, all 8 Q&A answers, motivation, biggest_challenge). **DRAFTED in `0012_profiles_privacy.sql` (Phase 2b.9). Awaits `supabase db push` to apply.** |
+| 2 | MEDIUM | Storage posture | No migration codifies the `progress-photos` bucket policies. They live in the Supabase dashboard, making them vulnerable to accidental UI clicks and invisible in code review. **DRAFTED in `0014_storage_policies.sql` (Phase 2b.9). Awaits `supabase db push` to apply.** |
 | 3 | MEDIUM | foods RLS | `source <> 'custom'` branch of `foods readable` means every barcode a user scans becomes world-readable (deduplicates across users but also makes scan history partially observable). Acceptable trade-off, but worth documenting. |
 | 4 | LOW | post_likes RLS | `post_likes read using (true)` — anyone can see who liked which posts even if they can't read the post itself. Information leak once social features ship. |
 | 5 | LOW | auth hardening | OTP resend rate-limit is Supabase-managed (60s); no client-side debounce beyond the 60s button cooldown. A malicious client could hammer /resend once the cooldown expires. |
@@ -85,9 +85,14 @@ create or replace view public.profiles_public
 grant select on public.profiles_public to authenticated;
 ```
 
-**Not applied yet — flagged for next migration.** The friend-search UI
-doesn't exist yet, so this tightening won't break any live feature. Do it
-before the social tab ships.
+**Drafted as `supabase/migrations/0012_profiles_privacy.sql` in Phase 2b.9.**
+The migration is idempotent (DROP POLICY IF EXISTS + CREATE OR REPLACE
+VIEW) and ships with comments tying it back to this finding. Awaits
+`supabase db push` against prod / staging. The friend-search UI doesn't
+exist yet, so applying this tightening won't break any live feature —
+the only existing read path (`useProfile()` in lib/profile.ts → fetches
+the signed-in user's own row) trivially passes the new `id = auth.uid()`
+branch.
 
 ### Finding 2 — MEDIUM — Storage bucket policies are dashboard-only
 
@@ -144,8 +149,13 @@ create policy "progress_photos own delete" on storage.objects
   );
 ```
 
-**Not applied yet** — requires verification that the dashboard policies
-match the draft before we overwrite them via `supabase db push`.
+**Drafted as `supabase/migrations/0014_storage_policies.sql` in Phase 2b.9.**
+The migration is idempotent: bucket creation uses `on conflict do nothing`,
+each policy uses `drop policy if exists` before re-creating with the
+canonical text. Re-applying against a project where the dashboard
+policies already exist is a no-op for behaviour but DOES rewrite policy
+text to match the migration source-of-truth — so verify the dashboard
+versions match before running `supabase db push` against prod.
 
 ### Finding 3 — MEDIUM — `foods.source <> 'custom'` is world-readable
 
@@ -240,13 +250,15 @@ No action.
 
 ## Open items (tracked)
 
-- [ ] **HIGH** Finding 1: write + apply `0010_profiles_privacy.sql` before
-  social tab ships.
-- [ ] **MEDIUM** Finding 2: write + apply storage-policy migration so
-  buckets are reproducible.
+- [x] **HIGH** Finding 1: drafted as `0012_profiles_privacy.sql` in
+  Phase 2b.9 — awaits `supabase db push` to apply.
+- [x] **MEDIUM** Finding 2: drafted as `0014_storage_policies.sql` in
+  Phase 2b.9 — awaits `supabase db push` to apply.
 - [ ] **MEDIUM** Finding 4: apply tightened post_likes policy with social
   features.
-- [ ] Wire Sentry (or equivalent) into `ErrorBoundary.onCaptureError`.
+- [ ] Wire Sentry (or equivalent) into `ErrorBoundary.onCaptureError` —
+  needs `@sentry/react-native` install + Expo config-plugin wizard run.
+  Deferred until the user is ready to rebuild iOS / Android.
 - [ ] Add a write-protected RLS negative-test matrix (user A cannot read
   / write user B's rows) once automated test harness lands.
 - [ ] Run `npm audit` + dependabot in CI — out of scope this session.

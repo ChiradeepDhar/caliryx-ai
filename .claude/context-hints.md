@@ -249,7 +249,14 @@
 - supabase/migrations/0009_*.sql              — 8 expanded Q&A columns
 - supabase/migrations/0010_seed_exercises.sql — Exercise catalog seed (~40 rows)
 - supabase/migrations/0011_profile_fasting_mode.sql — fasting_mode + eating_window_start_hour
+- supabase/migrations/0012_profiles_privacy.sql — Phase 2b.9 — replaces world-readable
+                                            profile SELECT with self-or-accepted-friend RLS;
+                                            adds `profiles_public` view (id, display_name,
+                                            avatar_url) reserved for friend-discovery UI
 - supabase/migrations/0013_workout_templates.sql — workout_templates + workout_template_exercises (Phase 2b.6 B)
+- supabase/migrations/0014_storage_policies.sql — Phase 2b.9 — codifies progress-photos
+                                            bucket + 4 own-folder RLS policies that previously
+                                            lived only in the Supabase dashboard
 - types/database.ts                            — Hand-written types
 
 ## IFCT seed pipeline (frozen, in .claudeignore)

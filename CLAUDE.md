@@ -111,12 +111,12 @@ reset proj:  npm run reset-project
 - **OTP length**: **8 digits** (Supabase default for recently-provisioned projects). Configured in dashboard → Authentication → Providers → Email → "Email OTP Length". App's `OTP_LENGTH` constant in `app/(auth)/verify.tsx` must stay in sync.
 - **Email template**: Confirm-signup template MUST use `{{ .Token }}` (not `{{ .ConfirmationURL }}`) — ships an 8-digit code instead of a link.
 - **Tables**: `profiles`, `foods`, `food_logs`, `exercises`, `workouts`, `workout_sets`, `measurements`, `progress_photos`, `friendships`, `posts`, `post_likes`, `workout_templates`, `workout_template_exercises`.
-- **RLS**: Enabled on all user-owned tables; policies written per migration 0001/0002. Profiles privacy migration (originally 0010, now reserved as **0012**) outstanding — closes the HIGH security finding before social ships.
+- **RLS**: Enabled on all user-owned tables; policies written per migration 0001/0002/0012. Profiles privacy migration shipped as **0012** in Phase 2b.9 — closes the HIGH security finding from `.claude/security-audit.md` (replaces world-readable profile SELECT with self-or-accepted-friend reads). Awaits `supabase db push` to apply.
 - **Storage bucket**: `progress-photos` — own-folder RLS, user can CRUD `{userId}/*`.
 - **RPC**: `delete_current_user` (migration 0003 + 0004) — SECURITY DEFINER, cascades via FK to `auth.users`. Caller handles storage cleanup first (Storage API, not direct table writes).
 - **Indexes**: Trigram GIN index on `foods.aliases` (pg_trgm) for fuzzy search across regional-language food names.
 - **Food search**: `ilike` + `or()` over `name + aliases`, filtered by `diet_tag` enum with NULL carveout so custom / OFF-scanned foods stay visible under all filters.
-- **Migrations applied**: 0001–0009. **0010_seed_exercises.sql** (~40-row exercise catalog), **0011_profile_fasting_mode.sql** (Pillar 4 fasting columns), and **0013_workout_templates.sql** (Phase 2b.6 Feature B — `workout_templates` + `workout_template_exercises` tables w/ RLS, FK cascade, unique (template_id, position), updated_at trigger) authored — user must `supabase db push` to apply. Migration 0012 reserved for the upcoming profiles privacy migration. Phase 2b.5 features added zero new tables (analytics are pure-function over existing rows).
+- **Migrations applied**: 0001–0009. **0010_seed_exercises.sql** (~40-row exercise catalog), **0011_profile_fasting_mode.sql** (Pillar 4 fasting columns), **0012_profiles_privacy.sql** (Phase 2b.9 — replaces world-readable profile SELECT with self-or-accepted-friend RLS + reserves `profiles_public` view for friend-discovery UI), **0013_workout_templates.sql** (Phase 2b.6 Feature B — `workout_templates` + `workout_template_exercises` tables w/ RLS, FK cascade, unique (template_id, position), updated_at trigger), and **0014_storage_policies.sql** (Phase 2b.9 — codifies progress-photos bucket + 4 own-folder RLS policies that were dashboard-only) authored — user must `supabase db push` to apply. Phase 2b.5 features added zero new tables (analytics are pure-function over existing rows).
 - **Validation**: zod schemas in `lib/validation/schemas.ts` parse every write path (custom food, food log, profile update, measurement, custom exercise, workout, workout set). `formatZodError` for user-friendly messages.
 - **Error handling**: `components/error-boundary.tsx` wraps the outermost layout; class boundary, resettable, hides stack in prod, Sentry hook ready (not wired).
 
@@ -181,8 +181,9 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 - 0009: 8 expanded Q&A columns on profiles (meals_per_day, cuisine_preference, cooking_time, eat_out_frequency, workout_frequency, sleep_hours, stress_level, biggest_challenge) all nullable with CHECK enums.
 - 0010: exercise catalog seed (~40 rows). Apply via `supabase db push`.
 - 0011: fasting_mode + eating_window_start_hour columns on profiles (Pillar 4 / India moat). Apply via `supabase db push`.
-- 0012: reserved for the upcoming profiles privacy migration (NOT YET written).
+- 0012: profiles privacy hardening (Phase 2b.9) — replaces the world-readable SELECT policy with self-or-accepted-friend reads, adds `profiles_public` view (id + display_name + avatar_url) reserved for friend-discovery UI. Closes HIGH finding from `.claude/security-audit.md`. Apply via `supabase db push`.
 - 0013: workout_templates + workout_template_exercises tables (Phase 2b.6 Feature B) — RLS, FK cascade, unique (template_id, position), updated_at trigger. Apply via `supabase db push`.
+- 0014: codifies progress-photos storage bucket + 4 own-folder RLS policies (Phase 2b.9). Closes MEDIUM finding (storage policies were dashboard-only — invisible to code review, vulnerable to drift). Apply via `supabase db push`.
 
 **Scripts** — `scripts/build_ifct_seed.js` (frozen, in .claudeignore).
 
@@ -192,6 +193,7 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 - **Exercise catalog** — migration 0010 authored, user must `supabase db push` to apply.
 - **Fasting mode (Pillar 4)** — UI + math shipped; migration 0011 authored, user must `supabase db push` to apply.
 - **Workout templates (Phase 2b.6 Feature B)** — UI + data layer shipped; migration 0013 authored, user must `supabase db push` to apply.
+- **Profiles privacy + storage policies (Phase 2b.9)** — migrations 0012 + 0014 authored, user must `supabase db push` to apply. Both are idempotent.
 
 ## What is NOT built yet
 - **Sunday recap push notification** — recap UI shipped, push not wired (`expo-notifications` not installed).
@@ -200,7 +202,6 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 - **Social features** — friendships/posts/post_likes tables exist; UI not built.
 - **Apple sign-in** — deferred past Phase 1.
 - **Sentry wiring** — ErrorBoundary hook ready; DSN + Sentry SDK install pending.
-- **Profiles privacy migration** — reserved as 0012; closes HIGH security finding before social ships.
 - **Supabase CLI type generation** — still using hand-written types in `types/database.ts`.
 
 ## Architecture decisions in effect

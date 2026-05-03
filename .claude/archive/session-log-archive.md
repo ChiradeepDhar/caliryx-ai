@@ -301,3 +301,31 @@ _Extracted from 50+ messages of conversation history on 2026-04-24._
 **Blockers:** None new. Carried: apply 0010 seed migration, renumber privacy → 0011, wire Sentry into ErrorBoundary.
 
 **Next:** On-device test of Q&A backfill (banner shows for accounts with NULL columns, hides at 100%, edit-field upserts correctly, current value pre-selected on re-entry). Then commit + push, move to Phase 2b.5 Pillar 4 (India moat — cuisine-aware ranking, fasting mode).
+
+---
+
+## Checkpoint — 2026-04-26 (Session 10: Phase 2b.6 Pillar 4 — India moat / cuisine + fasting)
+
+**Done:** Pillar 4 shipped end-to-end. Two India-moat features: (1) cuisine-weighted food ranking, zero schema change; (2) fasting / eating-window banner on Nutrition tab, backed by migration 0011.
+
+**Cuisine ranking — `lib/foods.ts`:** New `CUISINE_PATTERNS: Record<CuisinePreference, RegExp | null>` with regex per region (north_indian: roti|chapati|paratha|... · south_indian: idli|dosa|sambar|... · east_indian: bengali|... · west_indian: gujarati|... · pan_indian/international/no_preference: null). New `cuisineBoost(food, pref): 0|1` regex test against `${food.name} ${food.aliases ?? ''}`. New `applyCuisineRanking<T>(rows, pref)` — stable sort using decorate-sort-undecorate with index tie-break (`Array.prototype.sort` isn't guaranteed stable across all JS engines). `foodKeys.search` cache key now includes cuisine; `useFoodSearch(query, dietFilter, cuisinePref)` accepts third arg. `app/food/search.tsx` passes `profile?.cuisine_preference`.
+
+**Fasting math — `lib/fitness/fasting.ts` (NEW, ~200 lines):** Pure functions, no I/O. `EATING_HOURS: Record<FastingMode, number>` ({none:24, '16_8':8, '18_6':6, '20_4':4, omad:1}). `DEFAULT_START_HOUR` ({none:0, '16_8':12, '18_6':13, '20_4':14, omad:13}). `fastingStatus(profile, now): FastingStatus` discriminated union (inactive | eating w/ windowStart/EndHour + minutesRemaining | fasting w/ nextStartHour + minutesUntilNext). Handles midnight-wrap edge cases (window crossing midnight, e.g. start=22 length=8 → 22-06). `formatHour12(h)` → "12 PM". `formatDurationCompact(min)` → "3h 22m". `FASTING_MODE_LABEL` + `FASTING_MODE_DESCRIPTION` maps for picker copy.
+
+**Fasting card — `components/fasting-window-card.tsx` (NEW, ~120 lines):** Per-minute `setInterval` tick keeps copy honest without aggressive screen re-renders. Three states: green "🟢 Eating window open · 12 PM – 8 PM · 3h left" (eating), slate "🌙 Fasting · Window opens at 12 PM · 4h to go" (fasting), nothing rendered (inactive — fasting_mode null/'none'). Whole card pressable, routes to `/profile/edit-field?field=fasting_mode`. Wired into `app/(tabs)/nutrition.tsx` between MilestoneBanner and the calorie summary card.
+
+**Profile editor extension — `lib/profile.ts`:** New `ExtraProfileFieldKey = 'fasting_mode'`, `AnyProfileFieldKey` union, `AnyProfileField` shape. `EXTRA_PROFILE_FIELDS` registry holds the fasting picker (5 options: Off / 16:8 / 18:6 / 20:4 / OMAD with FASTING_MODE_LABEL + FASTING_MODE_DESCRIPTION). `getExpandedProfileField` now resolves both core Q&A fields and extras → same edit-field screen handles every picker. Crucially: extras are NOT counted in `useProfileCompleteness` (a user choosing "no fasting" shouldn't drag their pct down). `app/profile/edit.tsx` adds an "Optional preferences" section below the Q&A list rendering `EXTRA_PROFILE_FIELDS`.
+
+**Migration 0011_profile_fasting_mode.sql:** Adds `fasting_mode text` (CHECK enum: none, 16_8, 18_6, 20_4, omad) + `eating_window_start_hour smallint` (CHECK 0-23) on profiles. Idempotent. NULL means "fasting off (default)" vs explicit 'none' meaning "user actively turned it off". `types/database.ts` adds `FastingMode` type + both columns to `ProfileRow`. `lib/validation/schemas.ts` adds `fastingModeSchema` + both columns to `profileUpdateSchema`.
+
+**Files (12):** supabase/migrations/0011_profile_fasting_mode.sql (NEW), types/database.ts (FastingMode + 2 cols), lib/validation/schemas.ts (fastingModeSchema + 2 cols), lib/fitness/fasting.ts (NEW ~200 lines), lib/foods.ts (cuisine ranking helpers + useFoodSearch signature), app/food/search.tsx (pass cuisine_preference), components/fasting-window-card.tsx (NEW ~120 lines), app/(tabs)/nutrition.tsx (mount FastingWindowCard), lib/profile.ts (EXTRA_PROFILE_FIELDS + AnyProfileField), app/profile/edit.tsx (optional preferences section + sectionLabel style), CLAUDE.md (renumber privacy → 0012, add Pillar 4 entry, +0011 to migration list), .claude/context-hints.md (Pillar 4 section).
+
+**Decisions:** Cuisine ranking is client-side regex (decorate-sort-undecorate), not server-side ORDER BY — zero schema change, IFCT aliases line up with regex tokens, N ≤ 50 so sort cost is negligible. Future migration to a `cuisine_tag text[]` column on foods is forward-compatible. Fasting state stored as 2 columns (mode enum + optional start-hour override); end-hour is computed not stored. Per-minute tick over per-second — no need for sub-minute accuracy. Fasting protocol is "extras" (excluded from completeness pct) since "no fasting" is a valid steady-state choice.
+
+**Bugs/fixes:** None — single shot to lint + tsc clean.
+
+**Verification:** lint clean · tsc clean. Migration 0011 awaiting `supabase db push` (carry-forward with 0010). Awaiting on-device test (banner shows when fasting set; cuisine ranking observable when searching for foods that match user region).
+
+**Blockers:** None new. Carried: apply 0010 + 0011 migrations via `supabase db push`, renumber privacy migration → 0012, wire Sentry into ErrorBoundary.
+
+**Next:** On-device test of Pillar 4 + Feature C, then commit + push to GitHub. Then move to Feature B (Phase 2b.6 — workout templates).

@@ -30,6 +30,8 @@ _See `.claude/context-hints.md` for full file lists per area._
 | AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1–R4: R4 plateau added 2b.7), app/(tabs)/progress.tsx |
 | Personal Records (PRs) | ✅ shipped (Phase 2b.7) | lib/analytics/pr-tracker.ts, lib/workouts.ts (useAllStrengthSets), app/workout/{session,details}.tsx, app/(tabs)/progress.tsx (Personal records section), components/weekly-recap-card.tsx (PR statline + footer copy) |
 | Per-lift sparkline     | ✅ shipped (Phase 2b.8) | components/sparkline.tsx (generic primitive), components/weight-chart.tsx (thin wrapper), lib/analytics/pr-tracker.ts (liftHistoryPerWorkout), app/workout/details.tsx (inline trajectory under each strength section), app/(tabs)/progress.tsx (PRRow → tap → workout details) |
+| Profiles privacy RLS   | ✅ drafted (Phase 2b.9) | supabase/migrations/0012_profiles_privacy.sql — awaits `supabase db push` |
+| Storage policies (own) | ✅ drafted (Phase 2b.9) | supabase/migrations/0014_storage_policies.sql — awaits `supabase db push` |
 | Weekly recap + share   | ✅ shipped (Phase 2b.5) | lib/analytics/weekly-recap.ts, components/weekly-recap-card.tsx, app/recap/, lib/workouts.ts (useWeekBurn) |
 | IFCT food catalog (542)| ✅ shipped              | supabase/migrations/0007_*.sql, scripts/build_ifct_seed.js |
 | Indian food seed       | ✅ shipped              | supabase/migrations/0006_seed_indian_foods.sql |
@@ -70,34 +72,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-04-26 (Session 10: Phase 2b.6 Pillar 4 — India moat / cuisine + fasting)
-
-**Done:** Pillar 4 shipped end-to-end. Two India-moat features: (1) cuisine-weighted food ranking, zero schema change; (2) fasting / eating-window banner on Nutrition tab, backed by migration 0011.
-
-**Cuisine ranking — `lib/foods.ts`:** New `CUISINE_PATTERNS: Record<CuisinePreference, RegExp | null>` with regex per region (north_indian: roti|chapati|paratha|... · south_indian: idli|dosa|sambar|... · east_indian: bengali|... · west_indian: gujarati|... · pan_indian/international/no_preference: null). New `cuisineBoost(food, pref): 0|1` regex test against `${food.name} ${food.aliases ?? ''}`. New `applyCuisineRanking<T>(rows, pref)` — stable sort using decorate-sort-undecorate with index tie-break (`Array.prototype.sort` isn't guaranteed stable across all JS engines). `foodKeys.search` cache key now includes cuisine; `useFoodSearch(query, dietFilter, cuisinePref)` accepts third arg. `app/food/search.tsx` passes `profile?.cuisine_preference`.
-
-**Fasting math — `lib/fitness/fasting.ts` (NEW, ~200 lines):** Pure functions, no I/O. `EATING_HOURS: Record<FastingMode, number>` ({none:24, '16_8':8, '18_6':6, '20_4':4, omad:1}). `DEFAULT_START_HOUR` ({none:0, '16_8':12, '18_6':13, '20_4':14, omad:13}). `fastingStatus(profile, now): FastingStatus` discriminated union (inactive | eating w/ windowStart/EndHour + minutesRemaining | fasting w/ nextStartHour + minutesUntilNext). Handles midnight-wrap edge cases (window crossing midnight, e.g. start=22 length=8 → 22-06). `formatHour12(h)` → "12 PM". `formatDurationCompact(min)` → "3h 22m". `FASTING_MODE_LABEL` + `FASTING_MODE_DESCRIPTION` maps for picker copy.
-
-**Fasting card — `components/fasting-window-card.tsx` (NEW, ~120 lines):** Per-minute `setInterval` tick keeps copy honest without aggressive screen re-renders. Three states: green "🟢 Eating window open · 12 PM – 8 PM · 3h left" (eating), slate "🌙 Fasting · Window opens at 12 PM · 4h to go" (fasting), nothing rendered (inactive — fasting_mode null/'none'). Whole card pressable, routes to `/profile/edit-field?field=fasting_mode`. Wired into `app/(tabs)/nutrition.tsx` between MilestoneBanner and the calorie summary card.
-
-**Profile editor extension — `lib/profile.ts`:** New `ExtraProfileFieldKey = 'fasting_mode'`, `AnyProfileFieldKey` union, `AnyProfileField` shape. `EXTRA_PROFILE_FIELDS` registry holds the fasting picker (5 options: Off / 16:8 / 18:6 / 20:4 / OMAD with FASTING_MODE_LABEL + FASTING_MODE_DESCRIPTION). `getExpandedProfileField` now resolves both core Q&A fields and extras → same edit-field screen handles every picker. Crucially: extras are NOT counted in `useProfileCompleteness` (a user choosing "no fasting" shouldn't drag their pct down). `app/profile/edit.tsx` adds an "Optional preferences" section below the Q&A list rendering `EXTRA_PROFILE_FIELDS`.
-
-**Migration 0011_profile_fasting_mode.sql:** Adds `fasting_mode text` (CHECK enum: none, 16_8, 18_6, 20_4, omad) + `eating_window_start_hour smallint` (CHECK 0-23) on profiles. Idempotent. NULL means "fasting off (default)" vs explicit 'none' meaning "user actively turned it off". `types/database.ts` adds `FastingMode` type + both columns to `ProfileRow`. `lib/validation/schemas.ts` adds `fastingModeSchema` + both columns to `profileUpdateSchema`.
-
-**Files (12):** supabase/migrations/0011_profile_fasting_mode.sql (NEW), types/database.ts (FastingMode + 2 cols), lib/validation/schemas.ts (fastingModeSchema + 2 cols), lib/fitness/fasting.ts (NEW ~200 lines), lib/foods.ts (cuisine ranking helpers + useFoodSearch signature), app/food/search.tsx (pass cuisine_preference), components/fasting-window-card.tsx (NEW ~120 lines), app/(tabs)/nutrition.tsx (mount FastingWindowCard), lib/profile.ts (EXTRA_PROFILE_FIELDS + AnyProfileField), app/profile/edit.tsx (optional preferences section + sectionLabel style), CLAUDE.md (renumber privacy → 0012, add Pillar 4 entry, +0011 to migration list), .claude/context-hints.md (Pillar 4 section).
-
-**Decisions:** Cuisine ranking is client-side regex (decorate-sort-undecorate), not server-side ORDER BY — zero schema change, IFCT aliases line up with regex tokens, N ≤ 50 so sort cost is negligible. Future migration to a `cuisine_tag text[]` column on foods is forward-compatible. Fasting state stored as 2 columns (mode enum + optional start-hour override); end-hour is computed not stored. Per-minute tick over per-second — no need for sub-minute accuracy. Fasting protocol is "extras" (excluded from completeness pct) since "no fasting" is a valid steady-state choice.
-
-**Bugs/fixes:** None — single shot to lint + tsc clean.
-
-**Verification:** lint clean · tsc clean. Migration 0011 awaiting `supabase db push` (carry-forward with 0010). Awaiting on-device test (banner shows when fasting set; cuisine ranking observable when searching for foods that match user region).
-
-**Blockers:** None new. Carried: apply 0010 + 0011 migrations via `supabase db push`, renumber privacy migration → 0012, wire Sentry into ErrorBoundary.
-
-**Next:** On-device test of Pillar 4 + Feature C, then commit + push to GitHub. Then move to Feature B (Phase 2b.6 — workout templates).
 
 ---
 
@@ -221,3 +195,31 @@ Added styles: `rowNameLine` (flexDirection row), `regionalPill` (amber bg #fef3c
 **Blockers:** None new. Carried: apply migrations 0010 + 0011 + 0013 via `supabase db push`, author privacy migration as 0012, wire Sentry into ErrorBoundary.
 
 **Next:** On-device verification, then commit + push. Strong follow-up candidates: privacy migration 0012 (small, clears long-standing carry-forward), Sunday recap push notification (closes recap loop), Sentry wiring (observability foundation), or volume-trend sparkline (parallel to 1RM trend on details — uses the same primitive).
+
+---
+
+## Checkpoint — 2026-05-04 (Session 15: Phase 2b.9 — Foundation hardening / privacy + storage migrations)
+
+**Done:** Two long-standing carry-forward security items drafted as idempotent SQL migrations. No app-side code changes — neither tightening breaks any existing feature because the app today only reads its own profile row (passes the new `id = auth.uid()` policy trivially) and the storage policies just codify what's already running in the dashboard. Both migrations await `supabase db push` to apply.
+
+**New migration — `0012_profiles_privacy.sql`:** Closes Finding 1 (HIGH) from `.claude/security-audit.md`. Drops the original `profiles are readable using (true)` policy and replaces it with `profiles self or friend read` — `id = auth.uid()` OR an EXISTS subquery on the existing `friendships` table (status = 'accepted', either direction). Also creates a `profiles_public` VIEW exposing only (id, display_name, avatar_url) with `security_invoker = true` so it respects the caller's RLS rather than the view owner's. Reserved as a type-safe surface for the future friend-discovery UI; dormant until social tab ships. Idempotent (DROP POLICY IF EXISTS + CREATE OR REPLACE VIEW). Catalog comments tie the policy + view back to the audit finding for future auditors. Migration slot 0012 was reserved for this since the audit was authored.
+
+**New migration — `0014_storage_policies.sql`:** Closes Finding 2 (MEDIUM). Codifies the `progress-photos` bucket + 4 own-folder RLS policies (SELECT / INSERT / UPDATE / DELETE) using the standard `(storage.foldername(name))[1] = auth.uid()::text` pattern. Bucket creation uses `on conflict (id) do nothing`; each policy uses `drop policy if exists` before re-creating. Re-applying against a project where the dashboard policies already exist is a no-op for behaviour, but DOES rewrite the policy text to match this canonical source. Catalog comments document the migration as the source-of-truth.
+
+**Audit doc — `.claude/security-audit.md`:** Findings 1 + 2 now marked "DRAFTED in `0012_profiles_privacy.sql` / `0014_storage_policies.sql` (Phase 2b.9). Awaits `supabase db push` to apply." Open-items checklist updated: Finding 1 + 2 boxes checked. Sentry wiring task expanded to note the dependency on `@sentry/react-native` install + Expo config-plugin wizard run (deferred pending native rebuild).
+
+**Sentry deferred:** Originally scoped into this commit but pulled out after auditing the install path. `@sentry/react-native` requires running `npx @sentry/wizard@latest -i reactNative -p ios android` which modifies native Xcode + Gradle config; high risk for an unattended single-session commit if the wizard fails mid-way. The ErrorBoundary already exposes the `onCaptureError` hook — wiring is one line once the SDK is installed. Captured as a tracked item in security-audit.md awaiting an explicit "rebuild iOS / Android" session.
+
+**Files (5):** supabase/migrations/0012_profiles_privacy.sql (NEW ~70 lines), supabase/migrations/0014_storage_policies.sql (NEW ~85 lines), .claude/security-audit.md (Finding 1+2 status + Sentry note + Open items checklist), CLAUDE.md (migrations list + Supabase RLS + What is partially built + remove privacy-migration from "NOT built yet"), .claude/context-hints.md (migrations list entries) + .claude/session-log.md (this checkpoint, live arch map, Session 10 archive).
+
+**Decisions:** Bundle privacy + storage codification rather than ship two one-file commits — both are foundation-hardening work that pairs naturally as a single security pass. Defer Sentry to a focused session that can run the wizard interactively rather than risk a half-installed SDK + broken native build. Use `security_invoker = true` on the public-profile view rather than relying on the view owner's privileges — keeps the view from accidentally becoming a backdoor that bypasses the tightened policy. Migration 0014 (not 0010 as the audit originally drafted) because 0010-0013 are taken; the audit was written before the seed/templates migrations landed. Idempotent everywhere — re-running against prod where the dashboard policies match is a no-op but normalises the source of truth.
+
+**Bugs/fixes:** None — pure migration work, no app-side changes.
+
+**Verification:** Lint + tsc clean (no app code changed). Awaiting `supabase db push` to apply against prod / staging. Manual verification plan: (1) confirm dashboard policies on `progress-photos` match the migration text before pushing (or accept that the migration overwrites — both should be functionally identical); (2) after push, confirm signed-in user can still load their own profile via the app (no UX regression); (3) confirm the `profiles_public` view exists in the schema browser; (4) attempt to read another user's profile via `supabase.from('profiles').select('*').neq('id', auth.uid())` from a test client — should return zero rows under the new policy.
+
+**Mid-checkpoint commit:** None (single commit, no mid-flight split needed for two SQL files).
+
+**Blockers:** None new. Remaining carry-forward: apply migrations 0010 + 0011 + 0012 + 0013 + 0014 via `supabase db push`. Sentry wiring deferred (needs `@sentry/react-native` install + Expo config-plugin wizard run + iOS/Android rebuild). Finding 4 (`post_likes` RLS) waits for social features to land.
+
+**Next:** Apply the migrations via `supabase db push` and on-device sanity-check that nothing in the existing app broke. After that, the natural next bundles are: (a) Sunday recap push notification (closes recap loop, requires expo-notifications install — moderate risk), (b) Sentry wiring (observability foundation, requires SDK install — moderate risk), or (c) volume-trend sparkline on workout details (parallel to the 1RM trend, reuses the `<Sparkline>` primitive — low risk, low effort).
