@@ -40,6 +40,11 @@ import {
 } from '@/lib/analytics/insights';
 import { weeklyCalorieBalance } from '@/lib/analytics/nutrition-trends';
 import {
+  bestEverByExercise,
+  topRecentPRs,
+  type LiftPRSummary,
+} from '@/lib/analytics/pr-tracker';
+import {
   detectWeightMilestones,
   weightTrend,
 } from '@/lib/analytics/progress-trends';
@@ -53,7 +58,7 @@ import {
   type Measurement,
 } from '@/lib/measurements';
 import { useProfile } from '@/lib/profile';
-import { useWorkouts } from '@/lib/workouts';
+import { useAllStrengthSets, useWorkouts } from '@/lib/workouts';
 
 export default function ProgressScreen() {
   const { data: profile } = useProfile();
@@ -66,6 +71,9 @@ export default function ProgressScreen() {
   // Workout history powers R2 (cadence vs goal). 40 rows is plenty — the rule
   // only looks at the last 7 days. Cache is shared with the Workouts tab.
   const workouts = useWorkouts(40);
+  // All strength sets — Phase 2b.7 PR tracker. Single shared cache key, so
+  // the workout-details screen and the weekly-recap PR tile reuse this fetch.
+  const allStrength = useAllStrengthSets();
 
   // When the Progress tab regains focus (e.g. after the Add modal dismisses),
   // refetch so the new row appears without the user reloading. Cheap query;
@@ -81,6 +89,8 @@ export default function ProgressScreen() {
       // Insights (R2 cadence) want fresh workout count when the user comes
       // back from logging a session.
       workouts.refetch();
+      // Personal Records section needs to refresh after a fresh PR.
+      allStrength.refetch();
       // measurements / first / latest / range / workouts are stable react-query
       // objects; we intentionally re-run on every focus even if deps haven't
       // technically changed.
@@ -122,6 +132,15 @@ export default function ProgressScreen() {
     [range.data, measurements.data, workouts.data, profile],
   );
   const topInsights = useMemo(() => insights.slice(0, 2), [insights]);
+
+  // Top-5 most-recent strength PRs. Sorted by `achievedAt` desc — recency
+  // beats raw weight here because a fresh PR is the signal worth showing
+  // ("look what you just did"), not a 6-month-old deadlift max. Hides
+  // entirely when the user has no strength sets yet.
+  const topPRs = useMemo<LiftPRSummary[]>(
+    () => topRecentPRs(bestEverByExercise(allStrength.data ?? []), 5),
+    [allStrength.data],
+  );
 
   // Weight-based milestones (first kg lost, every 2 kg, goal reached). We
   // don't have a target_weight column yet, so `goal_reached` won't fire
@@ -180,6 +199,7 @@ export default function ProgressScreen() {
               latest.refetch();
               range.refetch();
               workouts.refetch();
+              allStrength.refetch();
             }}
           />
         }>
@@ -239,6 +259,22 @@ export default function ProgressScreen() {
             {milestones.map((m) => (
               <WeightMilestoneBanner key={milestoneKeyOf(m)} milestone={m} />
             ))}
+
+            {/* Personal Records — top-5 lifts by most-recent PR. Strength
+                only. Section hides cleanly when the user has no strength
+                history yet (new account, cardio-only training). 🏆 + lift
+                name + best weight × reps + estimated 1RM with relative
+                date stamp. */}
+            {topPRs.length > 0 ? (
+              <>
+                <Text style={styles.sectionTitle}>Personal records</Text>
+                <View style={styles.list}>
+                  {topPRs.map((pr) => (
+                    <PRRow key={pr.exerciseId} summary={pr} />
+                  ))}
+                </View>
+              </>
+            ) : null}
 
             {chartPoints.length > 1 ? (
               <View style={styles.card}>
@@ -454,6 +490,57 @@ function InsightCard({ insight }: { insight: Insight }) {
       tone={insight.tone}
     />
   );
+}
+
+/**
+ * One row of the Personal Records section. Compact card mirroring the
+ * MeasurementRow pattern — exercise name as headline, "best lift × reps"
+ * as the primary number, est. 1RM as the secondary. Achieved-on date is
+ * relative ("3 days ago", "last Tuesday") so users register recency without
+ * decoding a full timestamp.
+ */
+function PRRow({ summary }: { summary: LiftPRSummary }) {
+  const fmtKg = (n: number) =>
+    Number.isInteger(n) ? `${n}` : n.toFixed(1).replace(/\.0$/, '');
+  const relative = formatRelativeDate(new Date(summary.achievedAt));
+  return (
+    <View style={styles.prRow}>
+      <View style={styles.prRowLeft}>
+        <Text style={styles.prTrophy}>🏆</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.prName} numberOfLines={1}>
+            {summary.exerciseName}
+          </Text>
+          <Text style={styles.prSub} numberOfLines={1}>
+            {fmtKg(summary.bestWeightKg)} kg × {summary.bestWeightReps}
+            {' · '}est. 1RM {fmtKg(summary.est1RM)} kg
+          </Text>
+        </View>
+      </View>
+      <Text style={styles.prDate} numberOfLines={1}>
+        {relative}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Compact relative-time formatter used by the PR rows. We bias toward
+ * recency-first phrasing ("today", "yesterday", "3 days ago") and fall
+ * through to a date string after a couple of weeks.
+ */
+function formatRelativeDate(d: Date): string {
+  const now = Date.now();
+  const diffMs = now - d.getTime();
+  const day = 86_400_000;
+  const days = Math.floor(diffMs / day);
+  if (days < 1) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days}d ago`;
+  if (days < 14) return 'last week';
+  if (days < 30) return `${Math.floor(days / 7)}w ago`;
+  if (days < 365) return `${Math.floor(days / 30)}mo ago`;
+  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short' });
 }
 
 /**
@@ -682,6 +769,27 @@ const styles = StyleSheet.create({
   rowDate: { fontSize: 12, color: '#6b7280', marginTop: 2 },
   rowExtras: { fontSize: 12, color: '#374151', marginTop: 4 },
   rowNotes: { fontSize: 12, color: '#9ca3af', marginTop: 4, fontStyle: 'italic' },
+  // Personal Records (Phase 2b.7) — same list-row visual language as
+  // MeasurementRow above so the section reads as a sibling, not a guest.
+  prRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f3f4f6',
+    gap: 8,
+  },
+  prRowLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  prTrophy: { fontSize: 22 },
+  prName: { fontSize: 15, fontWeight: '700', color: '#111827' },
+  prSub: { fontSize: 12, color: '#6b7280', marginTop: 2 },
+  prDate: { fontSize: 11, color: '#9ca3af', fontWeight: '600' },
   empty: {
     backgroundColor: '#f9fafb',
     borderRadius: 16,

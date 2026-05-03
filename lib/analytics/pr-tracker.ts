@@ -1,0 +1,505 @@
+/**
+ * Calify AI — strength PR + volume tracker (Phase 2b.7).
+ *
+ * Pure functions over already-fetched `WorkoutSetWithExercise[]` rows. No
+ * I/O, no hooks. Caller pulls history, we crunch.
+ *
+ * Three PR types per exercise:
+ *
+ *   1. weight  — heaviest weight ever logged on a single set (regardless of
+ *                reps). The "raw strength" PR.
+ *   2. 1rm     — best estimated 1-rep-max via Epley. Captures progress when
+ *                the user does, say, 80kg × 6 → 80kg × 8 without ever
+ *                touching a heavier bar.
+ *   3. volume  — heaviest single-set volume (weight × reps). Captures pure
+ *                workload progression (e.g. 60kg × 12 → 60kg × 15).
+ *
+ * Why three: lifters track all three. A "PR" on bench day might be a heavier
+ * single, a higher rep count at the same weight, or a bigger working set —
+ * all genuine progress, all worth a 🏆. Limiting to one type would
+ * under-celebrate users who train high-rep or hypertrophy-style.
+ *
+ * Strength category only. Cardio/mobility/sport return zero/empty —
+ * "fastest 5K" is a different concept that needs distance + duration math
+ * and falls outside this module's scope.
+ *
+ * Set ordering: every routine here sorts by `created_at` ascending. We rely
+ * on the DB's monotonic timestamp, not `set_index` (which only orders
+ * within a workout, not across them).
+ */
+import type { WorkoutSetWithExercise } from '@/lib/workouts';
+
+/* ------------------------------------------------------------------------- */
+/* Epley 1RM                                                                 */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Epley formula: 1RM ≈ weight × (1 + reps / 30).
+ *
+ * Returns 0 for any non-positive input — saves callers from filtering. For
+ * reps === 1 the formula collapses to weight (which is already the actual
+ * 1RM, no estimation), and we skip the multiplication for clarity + a tiny
+ * perf win in the inner loop.
+ *
+ * Two-decimal rounding so display strings don't drift from each other after
+ * floating-point noise. (Epley is an approximation anyway — 0.01 kg
+ * precision is theatre, but consistent theatre.)
+ */
+export function epley1RM(weightKg: number, reps: number): number {
+  if (weightKg <= 0 || reps <= 0) return 0;
+  if (reps === 1) return Math.round(weightKg * 100) / 100;
+  return Math.round(weightKg * (1 + reps / 30) * 100) / 100;
+}
+
+/* ------------------------------------------------------------------------- */
+/* PR record + per-set predicate                                             */
+/* ------------------------------------------------------------------------- */
+
+export type PRType = 'weight' | '1rm' | 'volume';
+
+/**
+ * Running maximums for a single exercise. Mutated in-place as we walk the
+ * sorted set list — keeps the inner loop allocation-free.
+ */
+type RunningMax = { weight: number; oneRM: number; volume: number };
+
+/**
+ * Test whether a single strength set sets a new PR (in any of the 3 types)
+ * vs. the running max. Returns the type(s) it broke — `[]` if it didn't.
+ *
+ * The `prior` arg is mutated outside this function, after the predicate
+ * decides what counts. Keeping mutation external means this function is
+ * referentially transparent (pure given identical inputs).
+ */
+export function setPRTypes(
+  set: { weight_kg: number | null; reps: number | null },
+  prior: RunningMax | undefined,
+): PRType[] {
+  const w = set.weight_kg ?? 0;
+  const r = set.reps ?? 0;
+  if (w <= 0 || r <= 0) return [];
+  const oneRM = epley1RM(w, r);
+  const vol = w * r;
+  const types: PRType[] = [];
+  if (!prior || w > prior.weight) types.push('weight');
+  if (!prior || oneRM > prior.oneRM) types.push('1rm');
+  if (!prior || vol > prior.volume) types.push('volume');
+  return types;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Sorting helper                                                            */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Strength sets sorted by `created_at` ascending. Drops non-strength
+ * categories (cardio/mobility/sport) — those don't carry weight × reps in
+ * a way the PR types are defined for.
+ */
+function strengthSetsChrono(
+  sets: WorkoutSetWithExercise[],
+): WorkoutSetWithExercise[] {
+  return sets
+    .filter((s) => s.exercise?.category === 'strength')
+    .filter((s) => (s.weight_kg ?? 0) > 0 && (s.reps ?? 0) > 0)
+    .slice()
+    .sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    );
+}
+
+/* ------------------------------------------------------------------------- */
+/* Best-ever per exercise                                                    */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The lifetime PR summary for a single exercise. Powers the "Personal
+ * records" section on the Progress tab and the per-exercise PR signal on
+ * the details screen.
+ */
+export type LiftPRSummary = {
+  exerciseId: string;
+  exerciseName: string;
+  /** Heaviest weight ever lifted on a single set. */
+  bestWeightKg: number;
+  /** Reps performed at `bestWeightKg`. If multiple sets tied at the same
+   *  weight, this is the highest rep count among them. */
+  bestWeightReps: number;
+  /** Best Epley 1RM across all (weight, reps) pairs. */
+  est1RM: number;
+  /** Best single-set volume = weight × reps. */
+  bestVolumeKg: number;
+  /** ISO timestamp of the set that produced the best 1RM (most recent if a
+   *  tie). The 1RM PR is the most meaningful "I PR'd today" signal so it
+   *  anchors the achievedAt + workoutId fields. */
+  achievedAt: string;
+  /** Workout id that produced the best 1RM. */
+  workoutId: string;
+  /** Set id that produced the best 1RM. Used for badge anchoring. */
+  setId: string;
+  /** How many strength sets total exist for this exercise. */
+  totalSets: number;
+};
+
+/**
+ * Build a Map<exerciseId, LiftPRSummary> from the user's full strength
+ * history. Single linear pass, allocates O(distinct exercises) extra memory.
+ *
+ * Tie-breaking on `bestWeightReps`: when two sets share `bestWeightKg`, the
+ * one with more reps wins (the "harder" instance of that weight). Equal-rep
+ * ties hold the first-seen value — irrelevant in practice.
+ */
+export function bestEverByExercise(
+  sets: WorkoutSetWithExercise[],
+): Map<string, LiftPRSummary> {
+  const out = new Map<string, LiftPRSummary>();
+  const sorted = strengthSetsChrono(sets);
+  for (const s of sorted) {
+    const w = s.weight_kg as number;
+    const r = s.reps as number;
+    const oneRM = epley1RM(w, r);
+    const vol = w * r;
+
+    const cur = out.get(s.exercise_id);
+    if (!cur) {
+      out.set(s.exercise_id, {
+        exerciseId: s.exercise_id,
+        exerciseName: s.exercise.name,
+        bestWeightKg: w,
+        bestWeightReps: r,
+        est1RM: oneRM,
+        bestVolumeKg: vol,
+        achievedAt: s.created_at,
+        workoutId: s.workout_id,
+        setId: s.id,
+        totalSets: 1,
+      });
+      continue;
+    }
+
+    cur.totalSets += 1;
+    if (w > cur.bestWeightKg || (w === cur.bestWeightKg && r > cur.bestWeightReps)) {
+      cur.bestWeightKg = w;
+      cur.bestWeightReps = r;
+    }
+    if (vol > cur.bestVolumeKg) {
+      cur.bestVolumeKg = vol;
+    }
+    // 1RM is the anchor for `achievedAt` because it's the synthetic metric
+    // that combines both weight and reps — and therefore the most useful
+    // single "did I PR today?" signal. Tie favours the most recent attempt
+    // so the timeline stays current.
+    if (oneRM >= cur.est1RM) {
+      cur.est1RM = oneRM;
+      cur.achievedAt = s.created_at;
+      cur.workoutId = s.workout_id;
+      cur.setId = s.id;
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------- */
+/* PR badge predicate (per-set)                                              */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Set IDs that broke at least one PR at the moment they were logged.
+ *
+ * Used by the workout-details screen to mark set rows with 🏆. The walk is
+ * single-pass over the entire history so a set in workout W gets a badge
+ * iff it broke a running max that included every prior workout AND every
+ * earlier set within W itself.
+ */
+export function prSetIds(sets: WorkoutSetWithExercise[]): Set<string> {
+  const out = new Set<string>();
+  const max = new Map<string, RunningMax>();
+  for (const s of strengthSetsChrono(sets)) {
+    const types = setPRTypes(s, max.get(s.exercise_id));
+    if (types.length > 0) out.add(s.id);
+    // Update running max regardless — even if it didn't beat all 3 types,
+    // it might have beaten one of them and we need that for future sets.
+    const w = s.weight_kg as number;
+    const r = s.reps as number;
+    const cur = max.get(s.exercise_id) ?? { weight: 0, oneRM: 0, volume: 0 };
+    cur.weight = Math.max(cur.weight, w);
+    cur.oneRM = Math.max(cur.oneRM, epley1RM(w, r));
+    cur.volume = Math.max(cur.volume, w * r);
+    max.set(s.exercise_id, cur);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Detect new PRs in a single workout                                        */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * One PR achievement, suitable for the celebration Alert at session-end.
+ */
+export type PRRecord = {
+  exerciseId: string;
+  exerciseName: string;
+  type: PRType;
+  /** Prior best, or null if this is the user's first ever set for the
+   *  exercise (first-ever → counts as a PR by definition). */
+  oldValue: number | null;
+  newValue: number;
+  /** Set id in the current workout that produced the new best. */
+  setId: string;
+  /** Reps at the PR set — useful for "85 kg × 5" copy. */
+  reps: number;
+  /** Weight at the PR set. */
+  weightKg: number;
+};
+
+/**
+ * Compare a single workout's strength sets against everything before it,
+ * return the PRs that were broken — at most one per (exerciseId × type).
+ *
+ * Caller passes `priorSets` (everything before the workout) and
+ * `currentSets` (the workout itself). We DON'T expect the caller to filter
+ * by workout id — `priorSets ∩ currentSets = ∅` is the contract, and any
+ * overlap will produce double-counting.
+ *
+ * Multiple PR-breaking sets in the same workout collapse to one record per
+ * type — the LAST (best) set wins. So a session that goes 80 → 82.5 → 85
+ * reports "weight PR: 85 kg" not three separate records.
+ */
+export function detectNewPRs(args: {
+  priorSets: WorkoutSetWithExercise[];
+  currentSets: WorkoutSetWithExercise[];
+}): PRRecord[] {
+  // Build prior maxes per exercise.
+  const priorMax = new Map<string, RunningMax>();
+  for (const s of strengthSetsChrono(args.priorSets)) {
+    const w = s.weight_kg as number;
+    const r = s.reps as number;
+    const cur = priorMax.get(s.exercise_id) ?? { weight: 0, oneRM: 0, volume: 0 };
+    cur.weight = Math.max(cur.weight, w);
+    cur.oneRM = Math.max(cur.oneRM, epley1RM(w, r));
+    cur.volume = Math.max(cur.volume, w * r);
+    priorMax.set(s.exercise_id, cur);
+  }
+
+  // Walk current workout's strength sets, track the best PR per
+  // (exerciseId × type). Later sets override earlier ones because a heavier
+  // PR supersedes a lesser PR on the same axis.
+  const records = new Map<string, PRRecord>();
+  for (const s of strengthSetsChrono(args.currentSets)) {
+    const w = s.weight_kg as number;
+    const r = s.reps as number;
+    const oneRM = epley1RM(w, r);
+    const vol = w * r;
+    const prior = priorMax.get(s.exercise_id);
+    const isFirstEver = !prior;
+
+    const candidates: { type: PRType; oldVal: number; newVal: number }[] = [];
+    if (isFirstEver || w > (prior?.weight ?? 0)) {
+      candidates.push({ type: 'weight', oldVal: prior?.weight ?? 0, newVal: w });
+    }
+    if (isFirstEver || oneRM > (prior?.oneRM ?? 0)) {
+      candidates.push({ type: '1rm', oldVal: prior?.oneRM ?? 0, newVal: oneRM });
+    }
+    if (isFirstEver || vol > (prior?.volume ?? 0)) {
+      candidates.push({ type: 'volume', oldVal: prior?.volume ?? 0, newVal: vol });
+    }
+
+    for (const c of candidates) {
+      const key = `${s.exercise_id}:${c.type}`;
+      const existing = records.get(key);
+      if (existing && existing.newValue >= c.newVal) continue;
+      records.set(key, {
+        exerciseId: s.exercise_id,
+        exerciseName: s.exercise.name,
+        type: c.type,
+        oldValue: isFirstEver ? null : c.oldVal,
+        newValue: c.newVal,
+        setId: s.id,
+        reps: r,
+        weightKg: w,
+      });
+    }
+  }
+
+  // Sort: by exercise name (stable display), then weight > 1rm > volume
+  // (most striking type first per exercise).
+  const TYPE_RANK: Record<PRType, number> = { weight: 3, '1rm': 2, volume: 1 };
+  return [...records.values()].sort((a, b) => {
+    const byName = a.exerciseName.localeCompare(b.exerciseName);
+    if (byName !== 0) return byName;
+    return TYPE_RANK[b.type] - TYPE_RANK[a.type];
+  });
+}
+
+/**
+ * Format a PR record as a single line for the celebration Alert / shelf.
+ * Examples:
+ *   "Bench Press — new PR: 85 kg × 3 (was 82.5 kg)"
+ *   "Squat — first time logged: 100 kg × 5"
+ *   "Deadlift — new 1RM: 142.5 kg (est., was 138 kg)"
+ *   "Row — new volume PR: 720 kg (60 kg × 12, was 660)"
+ */
+export function formatPRLine(pr: PRRecord): string {
+  const fmt = (n: number) => {
+    const rounded = Math.round(n * 100) / 100;
+    return rounded % 1 === 0 ? `${rounded}` : `${rounded.toFixed(2)}`;
+  };
+  if (pr.type === 'weight') {
+    if (pr.oldValue == null) {
+      return `${pr.exerciseName} — first time logged: ${fmt(pr.weightKg)} kg × ${pr.reps}`;
+    }
+    return `${pr.exerciseName} — new PR: ${fmt(pr.weightKg)} kg × ${pr.reps} (was ${fmt(pr.oldValue)} kg)`;
+  }
+  if (pr.type === '1rm') {
+    if (pr.oldValue == null) {
+      return `${pr.exerciseName} — est. 1RM: ${fmt(pr.newValue)} kg`;
+    }
+    return `${pr.exerciseName} — new 1RM: ${fmt(pr.newValue)} kg (est., was ${fmt(pr.oldValue)} kg)`;
+  }
+  if (pr.oldValue == null) {
+    return `${pr.exerciseName} — volume: ${fmt(pr.newValue)} kg (${fmt(pr.weightKg)} × ${pr.reps})`;
+  }
+  return `${pr.exerciseName} — new volume PR: ${fmt(pr.newValue)} kg (${fmt(pr.weightKg)} × ${pr.reps}, was ${fmt(pr.oldValue)})`;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Volume helpers                                                            */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Total strength volume across an entire workout. Cardio / mobility sets
+ * contribute 0 (they don't have a meaningful weight × reps interpretation).
+ */
+export function volumeForWorkout(sets: WorkoutSetWithExercise[]): number {
+  let total = 0;
+  for (const s of sets) {
+    if (s.exercise?.category !== 'strength') continue;
+    const w = s.weight_kg ?? 0;
+    const r = s.reps ?? 0;
+    if (w > 0 && r > 0) total += w * r;
+  }
+  return Math.round(total * 100) / 100;
+}
+
+/**
+ * Volume across one exercise within a single workout.
+ */
+export function volumeForExerciseInWorkout(
+  sets: WorkoutSetWithExercise[],
+  exerciseId: string,
+): number {
+  let total = 0;
+  for (const s of sets) {
+    if (s.exercise_id !== exerciseId) continue;
+    if (s.exercise?.category !== 'strength') continue;
+    const w = s.weight_kg ?? 0;
+    const r = s.reps ?? 0;
+    if (w > 0 && r > 0) total += w * r;
+  }
+  return Math.round(total * 100) / 100;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Weekly PR count                                                           */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Count distinct PR-breaking sets within a window. Each set that hits at
+ * least one PR type at the moment it was logged counts once, regardless of
+ * how many of the 3 types it broke.
+ *
+ * Walks the FULL history (not just the window) because a set's PR status
+ * depends on everything before it. Then counts only the in-window subset.
+ */
+export function weeklyPRCount(
+  sets: WorkoutSetWithExercise[],
+  windowStart: Date,
+  windowEnd: Date,
+): number {
+  const startMs = windowStart.getTime();
+  const endMs = windowEnd.getTime();
+  let count = 0;
+  const max = new Map<string, RunningMax>();
+  for (const s of strengthSetsChrono(sets)) {
+    const t = new Date(s.created_at).getTime();
+    const types = setPRTypes(s, max.get(s.exercise_id));
+    if (types.length > 0 && t >= startMs && t <= endMs) {
+      count += 1;
+    }
+    const w = s.weight_kg as number;
+    const r = s.reps as number;
+    const cur = max.get(s.exercise_id) ?? { weight: 0, oneRM: 0, volume: 0 };
+    cur.weight = Math.max(cur.weight, w);
+    cur.oneRM = Math.max(cur.oneRM, epley1RM(w, r));
+    cur.volume = Math.max(cur.volume, w * r);
+    max.set(s.exercise_id, cur);
+  }
+  return count;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Lift plateau (R4 input)                                                   */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The most-stalled strength lift: the exercise whose last 1RM PR is
+ * furthest in the past, provided that gap exceeds `staleDaysThreshold` AND
+ * the user has logged the lift at least 3 times (so we're not nagging about
+ * a one-time movement). Returns null when no lift has stalled long enough.
+ *
+ * Used by the deterministic insights engine (R4) to surface a "deload week
+ * might help" prompt. We only consider 1RM (not weight or volume) because:
+ *  - 1RM combines both axes — a stalled 1RM means the user is genuinely not
+ *    progressing.
+ *  - "You haven't PR'd weight in 6 weeks" might be true while volume is
+ *    still climbing — false alarm.
+ */
+export function liftPlateau(
+  sets: WorkoutSetWithExercise[],
+  now: Date = new Date(),
+  staleDaysThreshold = 42,
+): { exerciseName: string; daysSinceLastPR: number } | null {
+  const summaries = bestEverByExercise(sets);
+  let worst: { name: string; days: number } | null = null;
+  const nowMs = now.getTime();
+  for (const summary of summaries.values()) {
+    if (summary.totalSets < 3) continue;
+    const days = Math.floor(
+      (nowMs - new Date(summary.achievedAt).getTime()) / 86_400_000,
+    );
+    if (days < staleDaysThreshold) continue;
+    if (!worst || days > worst.days) {
+      worst = { name: summary.exerciseName, days };
+    }
+  }
+  return worst ? { exerciseName: worst.name, daysSinceLastPR: worst.days } : null;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Top-N for the Progress-tab Personal Records section                       */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Sort summaries for display: most-recent PR first. Ties (rare in practice)
+ * fall back to highest est1RM so the heavier lift bubbles up. Limit to the
+ * caller-specified count.
+ *
+ * Why "most recent" as the primary key: PRs stale fast — a 6-month-old
+ * deadlift PR matters less day-to-day than a fresh squat PR. The display
+ * is "what should I be proud of right now", not a leaderboard.
+ */
+export function topRecentPRs(
+  summaries: Map<string, LiftPRSummary>,
+  limit = 5,
+): LiftPRSummary[] {
+  return [...summaries.values()]
+    .sort((a, b) => {
+      const tA = new Date(a.achievedAt).getTime();
+      const tB = new Date(b.achievedAt).getTime();
+      if (tB !== tA) return tB - tA;
+      return b.est1RM - a.est1RM;
+    })
+    .slice(0, limit);
+}

@@ -28,6 +28,7 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Smart-shelf nutrition  | ✅ shipped (Phase 2b.5) | components/quick-log-shelf.tsx, lib/foods.ts (useRecentLogShortcuts) |
 | Smart-shelf workouts   | ✅ shipped (Phase 2b.5) | app/(tabs)/workouts.tsx (RepeatLastBanner), lib/workouts.ts (useLastWorkoutExercises) |
 | AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1/R2/R3), app/(tabs)/progress.tsx |
+| Personal Records (PRs) | 🟡 partial (Phase 2b.7) | lib/analytics/pr-tracker.ts, lib/workouts.ts (useAllStrengthSets), app/workout/{session,details}.tsx, app/(tabs)/progress.tsx (Personal records section) |
 | Weekly recap + share   | ✅ shipped (Phase 2b.5) | lib/analytics/weekly-recap.ts, components/weekly-recap-card.tsx, app/recap/, lib/workouts.ts (useWeekBurn) |
 | IFCT food catalog (542)| ✅ shipped              | supabase/migrations/0007_*.sql, scripts/build_ifct_seed.js |
 | Indian food seed       | ✅ shipped              | supabase/migrations/0006_seed_indian_foods.sql |

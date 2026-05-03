@@ -86,6 +86,10 @@
                                            useTodayBurn (Phase 2b.5),
                                            useWeekBurn (Phase 2b.5 Pillar 3),
                                            useLastWorkoutExercises (Phase 2b.5 smart shelf),
+                                           useAllStrengthSets (Phase 2b.7 PR tracker —
+                                             single user-scoped cache key, all-time strength
+                                             sets joined w/ exercise; invalidated by useAddSet/
+                                             UpdateSet/DeleteSet),
                                            workoutDurationSeconds, formatDurationShort,
                                            groupSetsByExercise, groupSetsByWorkout
 - lib/exercises.ts                      — useExerciseSearch, useRecentExercises,
@@ -144,7 +148,15 @@
 - lib/analytics/insights.ts             — Phase 2b.5: deterministic rules engine.
                                            runInsightRules + maintenanceMiscalibration (R1),
                                            workoutCadence (R2), proteinConsistency (R3).
+                                           R4 (liftPlateau) added in Phase 2b.7.
                                            Pure functions; sorted by tone priority.
+- lib/analytics/pr-tracker.ts           — Phase 2b.7 strength PR + volume tracker.
+                                           epley1RM, setPRTypes, prSetIds (badge predicate),
+                                           bestEverByExercise → Map<id, LiftPRSummary>,
+                                           detectNewPRs (session-end celebration),
+                                           formatPRLine, volumeForWorkout/Exercise,
+                                           weeklyPRCount, liftPlateau, topRecentPRs.
+                                           Strength-only; cardio/mobility/sport return empty.
 - lib/analytics/weekly-recap.ts         — Phase 2b.5 Pillar 3: currentWeekWindow,
                                            previousWeekWindow, formatWeekLabel,
                                            buildWeeklyRecap (Mon-Sun, local tz)

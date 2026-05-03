@@ -26,6 +26,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { prSetIds } from '@/lib/analytics/pr-tracker';
 import {
   EXERCISE_CATEGORY_LABEL,
   type Exercise,
@@ -34,6 +35,7 @@ import {
 import {
   formatDurationShort,
   groupSetsByExercise,
+  useAllStrengthSets,
   useWorkout,
   useWorkoutSets,
   workoutDurationSeconds,
@@ -46,6 +48,11 @@ export default function WorkoutDetailsScreen() {
 
   const workoutQ = useWorkout(workoutId);
   const setsQ = useWorkoutSets(workoutId);
+  // PR badges (🏆) on set rows — we walk the full strength history (all
+  // workouts, all-time) and flag every set that broke a running max for
+  // its exercise. Cheap React-Query cache hit if the user already visited
+  // the Progress tab this session.
+  const allStrengthQ = useAllStrengthSets();
 
   // If the workout is still active, bounce to the live session screen.
   // Doing this on a useEffect (not inline) so the redirect runs once per
@@ -59,6 +66,12 @@ export default function WorkoutDetailsScreen() {
   const groups = useMemo(
     () => groupSetsByExercise(setsQ.data ?? []),
     [setsQ.data],
+  );
+
+  /** Set IDs in this workout that broke a PR at the moment they were logged. */
+  const prIds = useMemo(
+    () => prSetIds(allStrengthQ.data ?? []),
+    [allStrengthQ.data],
   );
 
   const totalSets = (setsQ.data ?? []).length;
@@ -126,7 +139,12 @@ export default function WorkoutDetailsScreen() {
             </View>
           ) : (
             groups.map((g) => (
-              <ExerciseSection key={g.exercise.id} exercise={g.exercise} sets={g.sets} />
+              <ExerciseSection
+                key={g.exercise.id}
+                exercise={g.exercise}
+                sets={g.sets}
+                prIds={prIds}
+              />
             ))
           )}
         </ScrollView>
@@ -147,9 +165,12 @@ function Stat({ label, value }: { label: string; value: string }) {
 function ExerciseSection({
   exercise,
   sets,
+  prIds,
 }: {
   exercise: Exercise;
   sets: WorkoutSetWithExercise[];
+  /** Set IDs that broke a PR. We highlight them with a 🏆 + amber pill. */
+  prIds: Set<string>;
 }) {
   return (
     <View style={styles.section}>
@@ -161,14 +182,24 @@ function ExerciseSection({
         {exercise.equipment ? ` · ${exercise.equipment}` : ''}
       </Text>
       <View style={styles.setsTable}>
-        {sets.map((s) => (
-          <View key={s.id} style={styles.setRow}>
-            <Text style={styles.setIndex}>{s.set_index}</Text>
-            <Text style={styles.setSummary} numberOfLines={1}>
-              {summariseSet(s, exercise.category)}
-            </Text>
-          </View>
-        ))}
+        {sets.map((s) => {
+          const isPR = prIds.has(s.id);
+          return (
+            <View
+              key={s.id}
+              style={[styles.setRow, isPR && styles.setRowPR]}>
+              <Text style={styles.setIndex}>{s.set_index}</Text>
+              <Text style={styles.setSummary} numberOfLines={1}>
+                {summariseSet(s, exercise.category)}
+              </Text>
+              {isPR ? (
+                <View style={styles.prPill}>
+                  <Text style={styles.prPillText}>🏆 PR</Text>
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -284,6 +315,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 12,
   },
+  // PR row gets a faint amber wash so 🏆 sets are visible at a glance
+  // without making the whole table noisy.
+  setRowPR: { backgroundColor: '#fef3c7' },
   setIndex: {
     fontSize: 12,
     fontWeight: '700',
@@ -292,6 +326,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   setSummary: { fontSize: 14, color: '#111827', flex: 1 },
+  prPill: {
+    backgroundColor: '#f59e0b',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  prPillText: { fontSize: 11, fontWeight: '800', color: '#fff' },
 
   empty: {
     backgroundColor: '#f9fafb',

@@ -29,6 +29,7 @@
  *   - minutes → seconds (× 60, rounded)
  *   - km      → metres  (× 1000, rounded)
  */
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -46,6 +47,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { KeyboardDoneBar } from '@/components/keyboard-done-bar';
 import {
+  detectNewPRs,
+  formatPRLine,
+} from '@/lib/analytics/pr-tracker';
+import {
   EXERCISE_CATEGORY_LABEL,
   type Exercise,
   type ExerciseCategory,
@@ -56,6 +61,7 @@ import {
   formatDurationShort,
   groupSetsByExercise,
   useAddSet,
+  useAllStrengthSets,
   useDeleteSet,
   useEndWorkout,
   useUpdateWorkout,
@@ -97,6 +103,10 @@ export default function SessionScreen() {
   const setsQ = useWorkoutSets(workoutId);
   const updateMutation = useUpdateWorkout();
   const endMutation = useEndWorkout();
+  // All-time strength history powers the save-time PR celebration. We snapshot
+  // the data here (not inside onEnd) so the comparison runs against the
+  // history *as it was before* the End-tap, not the post-invalidation refetch.
+  const allStrengthQ = useAllStrengthSets();
 
   const pending = useWorkoutSessionStore((s) => s.pending);
   const removePending = useWorkoutSessionStore((s) => s.removePending);
@@ -159,8 +169,52 @@ export default function SessionScreen() {
           style: 'default',
           onPress: async () => {
             try {
-              await endMutation.mutateAsync(workoutId);
+              // Snapshot PR comparison BEFORE the mutation runs.
+              // useEndWorkout invalidates allStrengthSets on success; if we
+              // computed after the await, we'd be comparing the workout to
+              // itself.
+              const allStrength = allStrengthQ.data ?? [];
+              const currentSets = setsQ.data ?? [];
+              const priorSets = allStrength.filter(
+                (s) => s.workout_id !== workoutId,
+              );
+
+              const result = await endMutation.mutateAsync(workoutId);
               resetSession();
+
+              // useEndWorkout returns null when the workout was empty (cleanup
+              // path). No PR celebration on empty workouts — there are no
+              // sets to celebrate.
+              if (result != null) {
+                const prs = detectNewPRs({ priorSets, currentSets });
+                if (prs.length > 0) {
+                  // Celebrate before dismissing so the Alert isn't lost in
+                  // the modal-stack unmount. Haptic first, copy second.
+                  try {
+                    Haptics.notificationAsync(
+                      Haptics.NotificationFeedbackType.Success,
+                    );
+                  } catch {
+                    /* haptics unsupported — silently skip */
+                  }
+                  const lines = prs.map(formatPRLine).join('\n\n');
+                  Alert.alert(
+                    prs.length === 1
+                      ? '🏆 New PR!'
+                      : `🏆 ${prs.length} new PRs!`,
+                    lines,
+                    [
+                      {
+                        text: 'Nice',
+                        style: 'default',
+                        onPress: () => router.dismissAll(),
+                      },
+                    ],
+                    { cancelable: false },
+                  );
+                  return;
+                }
+              }
               router.dismissAll();
             } catch (e) {
               Alert.alert('Could not end workout', (e as Error).message);

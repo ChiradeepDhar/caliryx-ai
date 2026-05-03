@@ -72,6 +72,14 @@ export const workoutKeys = {
   // Sunday → Monday and we can recap past weeks by passing an older key.
   weekBurn: (userId: string | undefined, weekKey: string, weightKg: number | null) =>
     ['workouts', 'week-burn', userId, weekKey, weightKg] as const,
+  // All strength sets across all workouts, ever. Powers the PR tracker on
+  // the Progress tab + 🏆 badges in workout details + the weekly recap PR
+  // tile. Single key (no params) so every consumer hits the same cache —
+  // the pure functions in `lib/analytics/pr-tracker.ts` reduce this list
+  // into the shape each surface needs (top-N, per-set predicate, plateau
+  // detection, weekly PR count).
+  allStrengthSets: (userId: string | undefined) =>
+    ['workouts', 'all-strength-sets', userId] as const,
 };
 
 // ---------- Reads -----------------------------------------------------------
@@ -367,6 +375,53 @@ export function useLastWorkoutExercises() {
   });
 }
 
+/**
+ * Every strength set the user has ever logged, joined with its exercise,
+ * sorted chronologically (oldest → newest).
+ *
+ * Powers the Phase 2b.7 PR tracker:
+ *  - Progress tab "Personal records" section (top-N recent PRs)
+ *  - workout-details 🏆 badges on PR-breaking sets
+ *  - session-end celebration Alert (compares current workout vs prior history)
+ *  - weekly recap PR tile (`prsThisWeek`)
+ *  - insights R4 lift-plateau rule
+ *
+ * Strength category only — filtered server-side via a join clause. Other
+ * categories (cardio/mobility/sport) don't carry a meaningful weight × reps
+ * interpretation and the PR types are defined for strength. A typical heavy
+ * user has ~1000–2000 strength sets total → bounded payload.
+ *
+ * Invalidated by useAddSet / useUpdateSet / useDeleteSet (and useEndWorkout
+ * indirectly via the broader workouts.all invalidation). The cache key is
+ * user-scoped only (no per-workout params) so every consumer screen hits a
+ * single shared cache entry.
+ */
+export function useAllStrengthSets() {
+  const { user } = useAuth();
+  return useQuery<WorkoutSetWithExercise[]>({
+    queryKey: workoutKeys.allStrengthSets(user?.id),
+    enabled: !!user?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('workout_sets')
+        .select('*, exercise:exercises(*)')
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      // Strength filter happens client-side. Supabase doesn't easily express
+      // "where joined.category = X"; the network cost of pulling all rows
+      // and filtering here is negligible for typical user volumes (a year of
+      // 4-day splits ≈ 1500 sets, ~500 KB JSON tops). Saves a second query
+      // and keeps the hook self-contained.
+      return (data ?? [])
+        .map((r) => ({
+          ...(r as WorkoutSet),
+          exercise: (r as unknown as { exercise: Exercise }).exercise,
+        }))
+        .filter((s) => s.exercise?.category === 'strength');
+    },
+  });
+}
+
 // ---------- Writes ----------------------------------------------------------
 
 /**
@@ -570,6 +625,11 @@ export function useAddSet() {
       // Invalidating by prefix matches every today-burn cache key
       // regardless of weight/dayKey suffix.
       queryClient.invalidateQueries({ queryKey: ['workouts', 'today-burn'] });
+      // PR tracker reads the global all-strength-sets cache — must also
+      // invalidate so a freshly-logged PR shows up across surfaces.
+      queryClient.invalidateQueries({
+        queryKey: workoutKeys.allStrengthSets(user?.id),
+      });
     },
   });
 }
@@ -613,6 +673,9 @@ export function useUpdateSet() {
       queryClient.invalidateQueries({
         queryKey: workoutKeys.sets(user?.id, vars.workoutId),
       });
+      queryClient.invalidateQueries({
+        queryKey: workoutKeys.allStrengthSets(user?.id),
+      });
     },
   });
 }
@@ -639,6 +702,10 @@ export function useDeleteSet() {
       // Same reason as useAddSet: deleting a set from a same-day completed
       // workout shifts today's burn estimate.
       queryClient.invalidateQueries({ queryKey: ['workouts', 'today-burn'] });
+      // Removing a PR-breaking set could un-set a PR — recompute everywhere.
+      queryClient.invalidateQueries({
+        queryKey: workoutKeys.allStrengthSets(user?.id),
+      });
     },
   });
 }
