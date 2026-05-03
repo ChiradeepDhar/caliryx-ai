@@ -275,3 +275,29 @@ _Extracted from 50+ messages of conversation history on 2026-04-24._
 **Blockers:** None new. Carried: apply 0010 seed migration, renumber privacy → 0011, wire Sentry into ErrorBoundary.
 
 **Next:** Phase 2b.5 → Pillar 4 (India moat — cuisine-aware ranking, fasting mode) OR Phase 2b.6 (workout templates) OR Profile-tab Q&A backfill OR Sunday push notification for recap.
+
+---
+
+## Checkpoint — 2026-04-26 (Session 9: Phase 2b.6 feature C — Profile-tab Q&A backfill)
+
+**Done:** Profile-tab Q&A backfill shipped end-to-end. Existing accounts whose `onboarding_completed_at` predates migrations 0008 + 0009 now have a first-class surface to fill in the 10 Q&A enum columns (diet, motivation, meals/day, cuisine, cooking time, eat-out frequency, workout cadence, sleep, stress, biggest challenge). Same auto-advance card-picker UX as onboarding — single source of truth registry in `lib/profile.ts`, so adding a future Q&A column means: add column → add registry entry → done.
+
+**New file — `lib/profile.ts` (registry + hook):** `EXPANDED_PROFILE_FIELDS` ordered list of 10 entries (key, label, emoji, prompt, subtitle, options). Same emoji + label + description as the matching onboarding screen so the experience is identical. `getExpandedProfileField(key)` lookup, `getExpandedProfileFieldLabel(profile, key)` resolves the option label for the stored value. `useProfileCompleteness()` returns `{ filled, total, missing[], pct }` — cheap, recomputes from cached `useProfile`.
+
+**New file — `components/complete-profile-banner.tsx`:** Indigo card on Profile tab; hides itself at 100%. Shows "X of Y answered · sharper recommendations" + progress bar. Tap pushes `/profile/edit`.
+
+**New files — `app/profile/_layout.tsx` + `app/profile/edit.tsx` + `app/profile/edit-field.tsx`:** Modal stack with two screens. `edit` is the field list — completeness header (X/Y + bar), 10 rows showing current label OR amber "Not set" pill. `edit-field` reads `?field=<key>`, looks up registry, renders `<QuestionScreen>` with current value pre-selected, upserts via `useUpdateProfile` (validated by `profileUpdateSchema`), pops back. Bad / missing field param routes back via `useEffect` (never `router.back()` during render).
+
+**`app/(tabs)/profile.tsx` wiring:** `<CompleteProfileBanner>` slotted between header and Goals section. New persistent "Preferences" row (always visible, even at 100%) gives users a path to edit their answers any time. `app/_layout.tsx` registers `profile` as a modal stack alongside food/measurement/workout/recap.
+
+**Files (8):** lib/profile.ts (+~250 lines), components/complete-profile-banner.tsx (NEW, ~70 lines), app/profile/_layout.tsx (NEW), app/profile/edit.tsx (NEW, ~140 lines), app/profile/edit-field.tsx (NEW, ~120 lines), app/(tabs)/profile.tsx (+banner + Preferences row + styles), app/_layout.tsx (+profile modal route), .claude/context-hints.md (Profile tab + new modal section).
+
+**Decisions:** Centralised registry over per-field screens — 10 enum columns × bespoke screens would have been 10 files of near-identical code. Generic editor with `?field=` query param means future columns are zero-screen additions. `useProfileCompleteness` is a thin derived hook (no extra network call) so banners on Home / Profile / future surfaces all share the cached `useProfile` query. Persistent "Preferences" row alongside the auto-hiding banner — 100%-complete users still need an edit path. Type-erased `QuestionOption<string>[]` in registry (each enum has its own type, union'd to string at the registry boundary; runtime safety lives in `profileUpdateSchema`).
+
+**Bugs/fixes:** None.
+
+**Verification:** lint clean · tsc clean. Awaiting on-device test.
+
+**Blockers:** None new. Carried: apply 0010 seed migration, renumber privacy → 0011, wire Sentry into ErrorBoundary.
+
+**Next:** On-device test of Q&A backfill (banner shows for accounts with NULL columns, hides at 100%, edit-field upserts correctly, current value pre-selected on re-entry). Then commit + push, move to Phase 2b.5 Pillar 4 (India moat — cuisine-aware ranking, fasting mode).

@@ -26,7 +26,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { prSetIds } from '@/lib/analytics/pr-tracker';
+import { Sparkline, type ChartPoint } from '@/components/sparkline';
+import {
+  liftHistoryPerWorkout,
+  prSetIds,
+} from '@/lib/analytics/pr-tracker';
 import {
   EXERCISE_CATEGORY_LABEL,
   type Exercise,
@@ -144,6 +148,7 @@ export default function WorkoutDetailsScreen() {
                 exercise={g.exercise}
                 sets={g.sets}
                 prIds={prIds}
+                allStrengthSets={allStrengthQ.data ?? []}
               />
             ))
           )}
@@ -166,12 +171,44 @@ function ExerciseSection({
   exercise,
   sets,
   prIds,
+  allStrengthSets,
 }: {
   exercise: Exercise;
   sets: WorkoutSetWithExercise[];
   /** Set IDs that broke a PR. We highlight them with a 🏆 + amber pill. */
   prIds: Set<string>;
+  /** All-time strength sets — used to compute this exercise's est. 1RM
+   *  trajectory for the inline sparkline (Phase 2b.8). */
+  allStrengthSets: WorkoutSetWithExercise[];
 }) {
+  // Per-workout 1RM trajectory for this lift. Hide the sparkline when the
+  // user has only ever logged this exercise once — a single dot isn't a
+  // trend, and the empty surface looks broken.
+  const trajectory = useMemo(() => {
+    if (exercise.category !== 'strength') return [];
+    return liftHistoryPerWorkout(allStrengthSets, exercise.id);
+  }, [allStrengthSets, exercise.id, exercise.category]);
+
+  const sparklinePoints: ChartPoint[] = useMemo(
+    () => trajectory.map((p) => ({ at: p.at, value: p.est1RM })),
+    [trajectory],
+  );
+
+  // Highlight whether the current workout's best set tied the lifetime
+  // peak — gives the trajectory a "you're on top" or "you're catching up"
+  // narrative without needing a separate annotation.
+  const showSparkline = sparklinePoints.length >= 2;
+  const peakValue =
+    sparklinePoints.length > 0
+      ? Math.max(...sparklinePoints.map((p) => p.value))
+      : 0;
+  const lastValue =
+    sparklinePoints.length > 0
+      ? sparklinePoints[sparklinePoints.length - 1].value
+      : 0;
+  const trajectoryColor =
+    showSparkline && lastValue >= peakValue ? '#059669' /* green */ : '#111827';
+
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle} numberOfLines={1}>
@@ -181,6 +218,26 @@ function ExerciseSection({
         {EXERCISE_CATEGORY_LABEL[exercise.category]}
         {exercise.equipment ? ` · ${exercise.equipment}` : ''}
       </Text>
+
+      {showSparkline ? (
+        <View style={styles.trajectoryWrap}>
+          <View style={styles.trajectoryHeader}>
+            <Text style={styles.trajectoryLabel}>EST. 1RM TREND</Text>
+            <Text style={styles.trajectoryStats}>
+              {`${sparklinePoints.length} session${sparklinePoints.length === 1 ? '' : 's'} · peak ${peakValue.toFixed(1)} kg`}
+            </Text>
+          </View>
+          <Sparkline
+            points={sparklinePoints}
+            compact
+            color={trajectoryColor}
+            height={32}
+            valueSuffix=" kg"
+            valueFormatter={(n) => n.toFixed(1)}
+          />
+        </View>
+      ) : null}
+
       <View style={styles.setsTable}>
         {sets.map((s) => {
           const isPR = prIds.has(s.id);
@@ -303,6 +360,33 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#111827' },
   sectionMeta: { fontSize: 12, color: '#6b7280' },
+  // Phase 2b.8 inline sparkline — slot above the set table so the curve
+  // sits between the lift name and the rep log, reading top-down as
+  // "what is this lift / how is it trending / what did we do today".
+  trajectoryWrap: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  trajectoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  trajectoryLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#6b7280',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  trajectoryStats: {
+    fontSize: 11,
+    color: '#6b7280',
+    fontWeight: '600',
+  },
   setsTable: {
     backgroundColor: '#f9fafb',
     borderRadius: 10,

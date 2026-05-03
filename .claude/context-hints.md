@@ -137,7 +137,13 @@
 - app/measurement/add.tsx               — Add measurement form (weight + body-fat + tape)
 - lib/measurements.ts                   — useMeasurements, useFirst/LatestMeasurement,
                                            useAddMeasurement, useDeleteMeasurement, weightSeries
-- components/weight-chart.tsx           — Pure-RN sparkline (no SVG)
+- components/sparkline.tsx              — Phase 2b.8 generic line-chart primitive.
+                                           Pure-RN (no SVG); two render modes (default
+                                           interactive + compact inline). Used by:
+                                           weight-chart wrapper + workout/details lift
+                                           trajectory.
+- components/weight-chart.tsx           — Thin wrapper over Sparkline w/ " kg" suffix +
+                                           toFixed(1) value formatter (Phase 2b.8 refactor).
 
 ## Analytics + retention surfaces (Phase 2b.3e + 2b.5)
 - lib/analytics/streaks.ts              — loggingStreak, bestStreak, streakAtRisk, milestones
@@ -156,6 +162,8 @@
                                            detectNewPRs (session-end celebration),
                                            formatPRLine, volumeForWorkout/Exercise,
                                            weeklyPRCount, liftPlateau, topRecentPRs.
+                                           liftHistoryPerWorkout (Phase 2b.8 — one est.
+                                           1RM data point per workout for sparklines).
                                            Strength-only; cardio/mobility/sport return empty.
 - lib/analytics/weekly-recap.ts         — Phase 2b.5 Pillar 3: currentWeekWindow,
                                            previousWeekWindow, formatWeekLabel,

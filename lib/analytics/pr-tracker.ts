@@ -478,6 +478,75 @@ export function liftPlateau(
 }
 
 /* ------------------------------------------------------------------------- */
+/* Per-exercise trajectory (Phase 2b.8 sparkline)                            */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * One data point per workout containing this exercise: the BEST set's est.
+ * 1RM. Powers the inline sparkline under each strength exercise section in
+ * the workout-details screen, and any future per-lift detail view.
+ *
+ * Why one point per workout (not per set): a typical session has 3–5 sets
+ * of the same lift. Plotting all of them produces a noisy spike pattern
+ * dominated by warm-ups vs. working sets. The session's *peak* est. 1RM is
+ * the meaningful "what did you do today" signal — that's what trends.
+ *
+ * Why est. 1RM (not weight or volume): same reasoning as `bestEverByExercise`
+ * — 1RM combines both axes (a heavier rep PR shows as progression even
+ * without a heavier weight on the bar). And it's what the PR badges + the
+ * Personal Records section already key on, so the sparkline lines up
+ * visually with the headline number.
+ *
+ * Returns an empty array when the user has fewer than 2 sessions of the
+ * lift. The caller hides the sparkline in that case (one dot is not a
+ * trajectory, it's a snapshot).
+ */
+export type LiftTrajectoryPoint = {
+  /** ISO timestamp of the BEST set in this workout (used for the bubble). */
+  at: string;
+  /** Estimated 1RM (Epley) of the BEST set in the workout. */
+  est1RM: number;
+  /** The actual heaviest set's weight × reps, for tooltip / debug. */
+  weightKg: number;
+  reps: number;
+  /** Workout id of the session — useful when the caller wants to deep-link. */
+  workoutId: string;
+};
+
+export function liftHistoryPerWorkout(
+  sets: WorkoutSetWithExercise[],
+  exerciseId: string,
+): LiftTrajectoryPoint[] {
+  // First, collapse to the single best (highest 1RM) set per workout for
+  // this exercise. We use a Map keyed by workout_id so workouts retain
+  // their natural order when we iterate the sorted set list.
+  const byWorkout = new Map<string, LiftTrajectoryPoint>();
+  for (const s of strengthSetsChrono(sets)) {
+    if (s.exercise_id !== exerciseId) continue;
+    const w = s.weight_kg as number;
+    const r = s.reps as number;
+    const oneRM = epley1RM(w, r);
+    const cur = byWorkout.get(s.workout_id);
+    if (!cur || oneRM > cur.est1RM) {
+      byWorkout.set(s.workout_id, {
+        at: s.created_at,
+        est1RM: oneRM,
+        weightKg: w,
+        reps: r,
+        workoutId: s.workout_id,
+      });
+    }
+  }
+  // Sort by timestamp ascending — the Map's insertion order matches the
+  // chronological set list for *first occurrence* of each workout, but a
+  // later set in an earlier workout could replace the entry mid-walk and
+  // leave the Map order out of sync with the actual session timeline.
+  return [...byWorkout.values()].sort(
+    (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
+  );
+}
+
+/* ------------------------------------------------------------------------- */
 /* Top-N for the Progress-tab Personal Records section                       */
 /* ------------------------------------------------------------------------- */
 

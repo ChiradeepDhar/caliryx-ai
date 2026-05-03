@@ -29,6 +29,7 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Smart-shelf workouts   | ✅ shipped (Phase 2b.5) | app/(tabs)/workouts.tsx (RepeatLastBanner), lib/workouts.ts (useLastWorkoutExercises) |
 | AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1–R4: R4 plateau added 2b.7), app/(tabs)/progress.tsx |
 | Personal Records (PRs) | ✅ shipped (Phase 2b.7) | lib/analytics/pr-tracker.ts, lib/workouts.ts (useAllStrengthSets), app/workout/{session,details}.tsx, app/(tabs)/progress.tsx (Personal records section), components/weekly-recap-card.tsx (PR statline + footer copy) |
+| Per-lift sparkline     | ✅ shipped (Phase 2b.8) | components/sparkline.tsx (generic primitive), components/weight-chart.tsx (thin wrapper), lib/analytics/pr-tracker.ts (liftHistoryPerWorkout), app/workout/details.tsx (inline trajectory under each strength section), app/(tabs)/progress.tsx (PRRow → tap → workout details) |
 | Weekly recap + share   | ✅ shipped (Phase 2b.5) | lib/analytics/weekly-recap.ts, components/weekly-recap-card.tsx, app/recap/, lib/workouts.ts (useWeekBurn) |
 | IFCT food catalog (542)| ✅ shipped              | supabase/migrations/0007_*.sql, scripts/build_ifct_seed.js |
 | Indian food seed       | ✅ shipped              | supabase/migrations/0006_seed_indian_foods.sql |
@@ -69,32 +70,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-04-26 (Session 9: Phase 2b.6 feature C — Profile-tab Q&A backfill)
-
-**Done:** Profile-tab Q&A backfill shipped end-to-end. Existing accounts whose `onboarding_completed_at` predates migrations 0008 + 0009 now have a first-class surface to fill in the 10 Q&A enum columns (diet, motivation, meals/day, cuisine, cooking time, eat-out frequency, workout cadence, sleep, stress, biggest challenge). Same auto-advance card-picker UX as onboarding — single source of truth registry in `lib/profile.ts`, so adding a future Q&A column means: add column → add registry entry → done.
-
-**New file — `lib/profile.ts` (registry + hook):** `EXPANDED_PROFILE_FIELDS` ordered list of 10 entries (key, label, emoji, prompt, subtitle, options). Same emoji + label + description as the matching onboarding screen so the experience is identical. `getExpandedProfileField(key)` lookup, `getExpandedProfileFieldLabel(profile, key)` resolves the option label for the stored value. `useProfileCompleteness()` returns `{ filled, total, missing[], pct }` — cheap, recomputes from cached `useProfile`.
-
-**New file — `components/complete-profile-banner.tsx`:** Indigo card on Profile tab; hides itself at 100%. Shows "X of Y answered · sharper recommendations" + progress bar. Tap pushes `/profile/edit`.
-
-**New files — `app/profile/_layout.tsx` + `app/profile/edit.tsx` + `app/profile/edit-field.tsx`:** Modal stack with two screens. `edit` is the field list — completeness header (X/Y + bar), 10 rows showing current label OR amber "Not set" pill. `edit-field` reads `?field=<key>`, looks up registry, renders `<QuestionScreen>` with current value pre-selected, upserts via `useUpdateProfile` (validated by `profileUpdateSchema`), pops back. Bad / missing field param routes back via `useEffect` (never `router.back()` during render).
-
-**`app/(tabs)/profile.tsx` wiring:** `<CompleteProfileBanner>` slotted between header and Goals section. New persistent "Preferences" row (always visible, even at 100%) gives users a path to edit their answers any time. `app/_layout.tsx` registers `profile` as a modal stack alongside food/measurement/workout/recap.
-
-**Files (8):** lib/profile.ts (+~250 lines), components/complete-profile-banner.tsx (NEW, ~70 lines), app/profile/_layout.tsx (NEW), app/profile/edit.tsx (NEW, ~140 lines), app/profile/edit-field.tsx (NEW, ~120 lines), app/(tabs)/profile.tsx (+banner + Preferences row + styles), app/_layout.tsx (+profile modal route), .claude/context-hints.md (Profile tab + new modal section).
-
-**Decisions:** Centralised registry over per-field screens — 10 enum columns × bespoke screens would have been 10 files of near-identical code. Generic editor with `?field=` query param means future columns are zero-screen additions. `useProfileCompleteness` is a thin derived hook (no extra network call) so banners on Home / Profile / future surfaces all share the cached `useProfile` query. Persistent "Preferences" row alongside the auto-hiding banner — 100%-complete users still need an edit path. Type-erased `QuestionOption<string>[]` in registry (each enum has its own type, union'd to string at the registry boundary; runtime safety lives in `profileUpdateSchema`).
-
-**Bugs/fixes:** None.
-
-**Verification:** lint clean · tsc clean. Awaiting on-device test.
-
-**Blockers:** None new. Carried: apply 0010 seed migration, renumber privacy → 0011, wire Sentry into ErrorBoundary.
-
-**Next:** On-device test of Q&A backfill (banner shows for accounts with NULL columns, hides at 100%, edit-field upserts correctly, current value pre-selected on re-entry). Then commit + push, move to Phase 2b.5 Pillar 4 (India moat — cuisine-aware ranking, fasting mode).
 
 ---
 
@@ -218,3 +193,31 @@ Added styles: `rowNameLine` (flexDirection row), `regionalPill` (amber bg #fef3c
 **Blockers:** None new. Carried: apply migrations 0010 + 0011 + 0013 via `supabase db push`, author privacy migration as 0012, wire Sentry into ErrorBoundary.
 
 **Next:** On-device verification of the 5 PR surfaces, then ship the loops commit (R4 plateau + weekly-recap PR tile). Beyond Phase 2b.7: Sunday recap push notification (small), or privacy migration 0012 (security; clears long-standing carry-forward), or per-exercise lift sparkline on workout details (deepens PR feature).
+
+---
+
+## Checkpoint — 2026-05-04 (Session 14: Phase 2b.8 — Per-exercise lift sparkline + tappable PR rows)
+
+**Done:** Phase 2b.8 shipped end-to-end at the code layer (lint + tsc clean). Closes the visual gap between Phase 2b.7's snapshot ("here's your PR") and the trajectory ("here's how you got there"). Generic `<Sparkline>` primitive extracted from `WeightChart` so future progression curves (cardio pace, macro trends) reuse the same engine. Inline est. 1RM sparkline now sits under each strength section on workout details. Personal Records rows on Progress are tappable — tap → workout where the PR was set. No new dependencies, no schema, no native installs.
+
+**New file — `components/sparkline.tsx` (~270 lines):** Pure-RN line chart, no SVG. Two render modes: default (interactive — tappable dots, hover bubble with value + date) and `compact` (smaller dots, no bubble, no label spacing — for inline embedding under list rows or section headers). Configurable `valueSuffix`, `valueFormatter`, `dotSize`, `height`, `color`, `trackColor`, `label`. The rendering math + accessibility wiring used to live in `weight-chart.tsx`; promoted here so weight-specific copy doesn't leak into other surfaces.
+
+**Refactored — `components/weight-chart.tsx` (~30 lines):** Thin wrapper over `<Sparkline>` that pre-fills the weight-specific defaults (' kg' suffix + `toFixed(1)` formatter). Existing Progress-tab call site untouched — same `<WeightChart points={...} label="Weight (kg) over time" />` API.
+
+**`lib/analytics/pr-tracker.ts` (+):** New `liftHistoryPerWorkout(sets, exerciseId)` helper. Returns `LiftTrajectoryPoint[]` — one est. 1RM data point per workout containing the exercise (the BEST set's 1RM, not all sets). Why one point per workout: 3–5 sets per session would produce a noisy spike pattern dominated by warm-up vs. working sets; the session's peak is the meaningful "what did you do today" signal. Empty when `< 2` sessions logged — caller hides the sparkline (one dot isn't a trajectory).
+
+**`app/workout/details.tsx` (+ `<Sparkline compact>`):** Each strength `ExerciseSection` gets an inline est. 1RM trajectory above its set table. Header row: "EST. 1RM TREND · N sessions · peak X.X kg". Sparkline color flips green (#059669) when the latest session's 1RM ties or exceeds the lifetime peak — a wordless "you're on top" cue without needing a separate annotation. Hidden cleanly on first-time lifts (< 2 sessions). Strength-only; cardio/mobility/sport sections render unchanged.
+
+**`app/(tabs)/progress.tsx` (Personal Records → tappable):** `PRRow` now wraps in a `Pressable` with chevron + pressed state. Tap pushes `/workout/details?id=<workoutId>` using `summary.workoutId` from the existing `LiftPRSummary` shape. Closes the loop: see PR row → tap → see the workout where it landed (with the 🏆 pill + sparkline confirming the moment).
+
+**Files (5):** components/sparkline.tsx (NEW ~270 lines), components/weight-chart.tsx (refactor to ~30 lines), lib/analytics/pr-tracker.ts (+`liftHistoryPerWorkout` ~60 lines), app/workout/details.tsx (+import + thread `allStrengthSets` into ExerciseSection + trajectory render + 4 styles), app/(tabs)/progress.tsx (+`onPress` prop on PRRow + `Pressable` wrap + chevron style + caller wiring) + memory triumvirate.
+
+**Decisions:** Refactor over duplicate — extracting `<Sparkline>` instead of copy-pasting the chart math means the next progression-curve feature (cardio pace, macro trends) is one component away. `compact` mode default-disables the hover bubble + tap targets — inline contexts have a parent `ScrollView`, and a tap target on a tiny dot would swallow scroll gestures. One point per workout for trajectories — multiple sets create noise. Green-when-tied colour switch over a separate annotation badge — the colour itself reads as the answer ("you're at peak"), no extra chrome. Tappable PRRow uses the existing `workoutId` field — zero data layer change, just a navigation handler. Keep WeightChart as a thin wrapper rather than changing the Progress tab import — backwards-compat costs ~30 lines vs. touching another file.
+
+**Bugs/fixes:** None.
+
+**Verification:** lint clean · tsc clean. Awaiting on-device test of: (1) inline sparkline appears under strength sections in workout details after >=2 sessions of the lift; (2) green tint when current session ties/exceeds lifetime peak; (3) tap PR row on Progress → workout details opens with that PR's session prefilled; (4) Weight chart on Progress still renders correctly (regression check on the wrapper refactor).
+
+**Blockers:** None new. Carried: apply migrations 0010 + 0011 + 0013 via `supabase db push`, author privacy migration as 0012, wire Sentry into ErrorBoundary.
+
+**Next:** On-device verification, then commit + push. Strong follow-up candidates: privacy migration 0012 (small, clears long-standing carry-forward), Sunday recap push notification (closes recap loop), Sentry wiring (observability foundation), or volume-trend sparkline (parallel to 1RM trend on details — uses the same primitive).

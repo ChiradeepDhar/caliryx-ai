@@ -267,13 +267,24 @@ export default function ProgressScreen() {
                 only. Section hides cleanly when the user has no strength
                 history yet (new account, cardio-only training). 🏆 + lift
                 name + best weight × reps + estimated 1RM with relative
-                date stamp. */}
+                date stamp. Tap a row → workout details for the session
+                that produced the PR (Phase 2b.8 — closes the loop:
+                see PR → tap → see the moment). */}
             {topPRs.length > 0 ? (
               <>
                 <Text style={styles.sectionTitle}>Personal records</Text>
                 <View style={styles.list}>
                   {topPRs.map((pr) => (
-                    <PRRow key={pr.exerciseId} summary={pr} />
+                    <PRRow
+                      key={pr.exerciseId}
+                      summary={pr}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/workout/details',
+                          params: { id: pr.workoutId },
+                        })
+                      }
+                    />
                   ))}
                 </View>
               </>
@@ -501,13 +512,28 @@ function InsightCard({ insight }: { insight: Insight }) {
  * as the primary number, est. 1RM as the secondary. Achieved-on date is
  * relative ("3 days ago", "last Tuesday") so users register recency without
  * decoding a full timestamp.
+ *
+ * Tap → caller pushes the user into the workout where they SET this PR
+ * (Phase 2b.8). Closing the loop visually anchors the PR to a real moment
+ * in their history rather than leaving it as an abstract trophy.
  */
-function PRRow({ summary }: { summary: LiftPRSummary }) {
+function PRRow({
+  summary,
+  onPress,
+}: {
+  summary: LiftPRSummary;
+  onPress?: () => void;
+}) {
   const fmtKg = (n: number) =>
     Number.isInteger(n) ? `${n}` : n.toFixed(1).replace(/\.0$/, '');
   const relative = formatRelativeDate(new Date(summary.achievedAt));
   return (
-    <View style={styles.prRow}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.prRow,
+        pressed && styles.rowPressed,
+      ]}>
       <View style={styles.prRowLeft}>
         <Text style={styles.prTrophy}>🏆</Text>
         <View style={{ flex: 1 }}>
@@ -523,7 +549,8 @@ function PRRow({ summary }: { summary: LiftPRSummary }) {
       <Text style={styles.prDate} numberOfLines={1}>
         {relative}
       </Text>
-    </View>
+      <Text style={styles.prChevron}>›</Text>
+    </Pressable>
   );
 }
 
@@ -793,6 +820,12 @@ const styles = StyleSheet.create({
   prName: { fontSize: 15, fontWeight: '700', color: '#111827' },
   prSub: { fontSize: 12, color: '#6b7280', marginTop: 2 },
   prDate: { fontSize: 11, color: '#9ca3af', fontWeight: '600' },
+  prChevron: {
+    fontSize: 22,
+    color: '#d1d5db',
+    marginLeft: 4,
+    lineHeight: 22,
+  },
   empty: {
     backgroundColor: '#f9fafb',
     borderRadius: 16,
