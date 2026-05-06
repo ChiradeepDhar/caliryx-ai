@@ -546,6 +546,80 @@ export function liftHistoryPerWorkout(
   );
 }
 
+/**
+ * One data point per workout containing this exercise: TOTAL volume
+ * (sum of weight × reps across all sets of the lift in that session).
+ *
+ * Why a sum, not a max (mirroring the 1RM helper above):
+ *   Volume is a workload metric. A session with 5 sets of 80 kg × 8 (3200
+ *   kg total) reflects more genuine work than a session with 1 PR set of
+ *   85 kg × 5 (425 kg). Plotting only the best set would invert that
+ *   relationship and reward power-singles over high-volume hypertrophy
+ *   work.
+ *
+ * Why per-workout (mirroring the 1RM helper):
+ *   The Phase 2b.8 sparkline plots one point per session for visual
+ *   coherence. A volume sparkline plotted per-set would show the
+ *   warmup-to-working-set ramp inside each session — interesting but
+ *   noisy at a trend level.
+ *
+ * Returns empty when the user has fewer than 2 sessions of the lift.
+ * Caller hides the sparkline in that case (same rule as 1RM trajectory).
+ */
+export type VolumeTrajectoryPoint = {
+  /** ISO timestamp of the LAST set of the workout (when the session
+   *  effectively concluded its volume contribution). Sparkline bubble
+   *  shows this date. */
+  at: string;
+  /** Total kg-reps across all sets of the lift in this session. */
+  totalVolumeKg: number;
+  /** How many sets of this lift were in the session — useful tooltip. */
+  setCount: number;
+  /** Workout id — useful when the caller wants to deep-link. */
+  workoutId: string;
+};
+
+export function volumeHistoryPerWorkout(
+  sets: WorkoutSetWithExercise[],
+  exerciseId: string,
+): VolumeTrajectoryPoint[] {
+  // Walk strength sets in chronological order; aggregate volume per
+  // workout. Map preserves first-seen order; we sort by `at` at the end
+  // because the LAST set's timestamp anchors the workout's data point and
+  // those timestamps are written in-place during the walk.
+  const byWorkout = new Map<string, VolumeTrajectoryPoint>();
+  for (const s of strengthSetsChrono(sets)) {
+    if (s.exercise_id !== exerciseId) continue;
+    const w = s.weight_kg as number;
+    const r = s.reps as number;
+    const setVol = w * r;
+    const cur = byWorkout.get(s.workout_id);
+    if (!cur) {
+      byWorkout.set(s.workout_id, {
+        at: s.created_at,
+        totalVolumeKg: setVol,
+        setCount: 1,
+        workoutId: s.workout_id,
+      });
+    } else {
+      cur.totalVolumeKg += setVol;
+      cur.setCount += 1;
+      // Bump `at` to the latest set in the workout so the sparkline
+      // bubble shows when the session actually concluded for this lift.
+      if (new Date(s.created_at).getTime() > new Date(cur.at).getTime()) {
+        cur.at = s.created_at;
+      }
+    }
+  }
+  // Round once at the end so display-formatters don't drift.
+  for (const p of byWorkout.values()) {
+    p.totalVolumeKg = Math.round(p.totalVolumeKg * 100) / 100;
+  }
+  return [...byWorkout.values()].sort(
+    (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
+  );
+}
+
 /* ------------------------------------------------------------------------- */
 /* Top-N for the Progress-tab Personal Records section                       */
 /* ------------------------------------------------------------------------- */

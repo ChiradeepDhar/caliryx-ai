@@ -163,7 +163,9 @@
                                            formatPRLine, volumeForWorkout/Exercise,
                                            weeklyPRCount, liftPlateau, topRecentPRs.
                                            liftHistoryPerWorkout (Phase 2b.8 — one est.
-                                           1RM data point per workout for sparklines).
+                                           1RM data point per workout for sparklines),
+                                           volumeHistoryPerWorkout (Phase 2b.10 — total
+                                           volume per workout; sum, not max).
                                            Strength-only; cardio/mobility/sport return empty.
 - lib/analytics/weekly-recap.ts         — Phase 2b.5 Pillar 3: currentWeekWindow,
                                            previousWeekWindow, formatWeekLabel,

@@ -28,8 +28,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Sparkline, type ChartPoint } from '@/components/sparkline';
 import {
+  bestEverByExercise,
   liftHistoryPerWorkout,
   prSetIds,
+  volumeHistoryPerWorkout,
+  type LiftPRSummary,
 } from '@/lib/analytics/pr-tracker';
 import {
   EXERCISE_CATEGORY_LABEL,
@@ -75,6 +78,17 @@ export default function WorkoutDetailsScreen() {
   /** Set IDs in this workout that broke a PR at the moment they were logged. */
   const prIds = useMemo(
     () => prSetIds(allStrengthQ.data ?? []),
+    [allStrengthQ.data],
+  );
+
+  /**
+   * Lifetime PR summary keyed by exerciseId. Powers the "Lifetime peak"
+   * card above each strength section's trajectories. Computed once here
+   * (rather than per-section) so the cost of bestEverByExercise is paid
+   * exactly once per details-view mount.
+   */
+  const peakSummaries = useMemo(
+    () => bestEverByExercise(allStrengthQ.data ?? []),
     [allStrengthQ.data],
   );
 
@@ -149,6 +163,7 @@ export default function WorkoutDetailsScreen() {
                 sets={g.sets}
                 prIds={prIds}
                 allStrengthSets={allStrengthQ.data ?? []}
+                peakSummary={peakSummaries.get(g.exercise.id)}
               />
             ))
           )}
@@ -172,42 +187,83 @@ function ExerciseSection({
   sets,
   prIds,
   allStrengthSets,
+  peakSummary,
 }: {
   exercise: Exercise;
   sets: WorkoutSetWithExercise[];
   /** Set IDs that broke a PR. We highlight them with a 🏆 + amber pill. */
   prIds: Set<string>;
-  /** All-time strength sets — used to compute this exercise's est. 1RM
-   *  trajectory for the inline sparkline (Phase 2b.8). */
+  /** All-time strength sets — used to compute this exercise's est. 1RM +
+   *  volume trajectories (Phase 2b.8 / 2b.10). */
   allStrengthSets: WorkoutSetWithExercise[];
+  /** Lifetime PR snapshot for this exercise — populates the "peak" card
+   *  above the trajectories. Undefined when the lift has no logged sets
+   *  (then we hide the card entirely). */
+  peakSummary?: LiftPRSummary;
 }) {
   // Per-workout 1RM trajectory for this lift. Hide the sparkline when the
   // user has only ever logged this exercise once — a single dot isn't a
   // trend, and the empty surface looks broken.
-  const trajectory = useMemo(() => {
+  const oneRMTrajectory = useMemo(() => {
     if (exercise.category !== 'strength') return [];
     return liftHistoryPerWorkout(allStrengthSets, exercise.id);
   }, [allStrengthSets, exercise.id, exercise.category]);
 
-  const sparklinePoints: ChartPoint[] = useMemo(
-    () => trajectory.map((p) => ({ at: p.at, value: p.est1RM })),
-    [trajectory],
+  // Per-workout total-volume trajectory (Phase 2b.10). Same hide-when-<2
+  // rule as the 1RM trajectory; the two sparklines either both show or
+  // both hide so the layout doesn't get lopsided.
+  const volumeTrajectory = useMemo(() => {
+    if (exercise.category !== 'strength') return [];
+    return volumeHistoryPerWorkout(allStrengthSets, exercise.id);
+  }, [allStrengthSets, exercise.id, exercise.category]);
+
+  const oneRMPoints: ChartPoint[] = useMemo(
+    () => oneRMTrajectory.map((p) => ({ at: p.at, value: p.est1RM })),
+    [oneRMTrajectory],
+  );
+  const volumePoints: ChartPoint[] = useMemo(
+    () => volumeTrajectory.map((p) => ({ at: p.at, value: p.totalVolumeKg })),
+    [volumeTrajectory],
   );
 
-  // Highlight whether the current workout's best set tied the lifetime
-  // peak — gives the trajectory a "you're on top" or "you're catching up"
-  // narrative without needing a separate annotation.
-  const showSparkline = sparklinePoints.length >= 2;
-  const peakValue =
-    sparklinePoints.length > 0
-      ? Math.max(...sparklinePoints.map((p) => p.value))
+  // Color the 1RM curve green when the latest session ties or exceeds the
+  // lifetime peak — wordless "you're on top" cue without separate badge.
+  const showSparklines = oneRMPoints.length >= 2;
+  const oneRMPeak =
+    oneRMPoints.length > 0
+      ? Math.max(...oneRMPoints.map((p) => p.value))
       : 0;
-  const lastValue =
-    sparklinePoints.length > 0
-      ? sparklinePoints[sparklinePoints.length - 1].value
+  const oneRMLast =
+    oneRMPoints.length > 0
+      ? oneRMPoints[oneRMPoints.length - 1].value
       : 0;
-  const trajectoryColor =
-    showSparkline && lastValue >= peakValue ? '#059669' /* green */ : '#111827';
+  const oneRMColor =
+    showSparklines && oneRMLast >= oneRMPeak ? '#059669' /* green */ : '#111827';
+
+  // Volume curve gets a constant indigo so the eye reads it as a
+  // distinct axis from the 1RM curve, not a continuation of it.
+  // Indigo (#4f46e5) ≠ green (#059669) ≠ amber (#f59e0b PR pill) so the
+  // three signals on this section read as three separate stories.
+  const volumeColor = '#4f46e5';
+  const volumePeak =
+    volumePoints.length > 0
+      ? Math.max(...volumePoints.map((p) => p.value))
+      : 0;
+  const volumeLast =
+    volumePoints.length > 0
+      ? volumePoints[volumePoints.length - 1].value
+      : 0;
+  // Volume trend tone: this session HIT or EXCEEDED lifetime peak →
+  // bold (we leave the indigo as-is since it's already distinct);
+  // dropped >25% off peak → annotate "off peak" in the stats line so the
+  // user sees the regression. We don't recolour the curve itself for the
+  // off-peak case because two colour-coded curves stacked is visually
+  // noisy. Stats line is enough.
+  const volumeOffPeak =
+    showSparklines && volumePeak > 0 && volumeLast / volumePeak < 0.75;
+
+  const showPeakCard =
+    exercise.category === 'strength' && peakSummary != null;
 
   return (
     <View style={styles.section}>
@@ -219,21 +275,72 @@ function ExerciseSection({
         {exercise.equipment ? ` · ${exercise.equipment}` : ''}
       </Text>
 
-      {showSparkline ? (
+      {/* Lifetime peak summary (Phase 2b.10) — answers "what's your best
+          ever on this lift?" in one row before showing the trajectories.
+          Strength-only; hidden when the lift has no recorded best yet. */}
+      {showPeakCard && peakSummary ? (
+        <View style={styles.peakCard}>
+          <Text style={styles.peakLabel}>LIFETIME PEAK</Text>
+          <Text style={styles.peakLine} numberOfLines={1}>
+            <Text style={styles.peakNumber}>
+              {formatKg(peakSummary.bestWeightKg)} kg
+            </Text>
+            <Text style={styles.peakDim}> × </Text>
+            <Text style={styles.peakNumber}>
+              {peakSummary.bestWeightReps}
+            </Text>
+            <Text style={styles.peakDim}>{'  ·  '}</Text>
+            <Text style={styles.peakDim}>est. 1RM </Text>
+            <Text style={styles.peakNumber}>
+              {formatKg(peakSummary.est1RM)} kg
+            </Text>
+            <Text style={styles.peakDim}>{'  ·  '}</Text>
+            <Text style={styles.peakDim}>best volume </Text>
+            <Text style={styles.peakNumber}>
+              {formatKg(peakSummary.bestVolumeKg)} kg
+            </Text>
+          </Text>
+        </View>
+      ) : null}
+
+      {/* 1RM trend sparkline (Phase 2b.8). */}
+      {showSparklines ? (
         <View style={styles.trajectoryWrap}>
           <View style={styles.trajectoryHeader}>
             <Text style={styles.trajectoryLabel}>EST. 1RM TREND</Text>
             <Text style={styles.trajectoryStats}>
-              {`${sparklinePoints.length} session${sparklinePoints.length === 1 ? '' : 's'} · peak ${peakValue.toFixed(1)} kg`}
+              {`${oneRMPoints.length} session${oneRMPoints.length === 1 ? '' : 's'} · peak ${oneRMPeak.toFixed(1)} kg`}
             </Text>
           </View>
           <Sparkline
-            points={sparklinePoints}
+            points={oneRMPoints}
             compact
-            color={trajectoryColor}
+            color={oneRMColor}
             height={32}
             valueSuffix=" kg"
             valueFormatter={(n) => n.toFixed(1)}
+          />
+        </View>
+      ) : null}
+
+      {/* Volume trend sparkline (Phase 2b.10). Renders only when the 1RM
+          one renders, so the section either shows both stacked or
+          neither — keeps the layout balanced. */}
+      {showSparklines && volumePoints.length >= 2 ? (
+        <View style={styles.trajectoryWrap}>
+          <View style={styles.trajectoryHeader}>
+            <Text style={styles.trajectoryLabel}>VOLUME TREND</Text>
+            <Text style={styles.trajectoryStats}>
+              {`peak ${formatKg(volumePeak)} kg${volumeOffPeak ? ' · off peak' : ''}`}
+            </Text>
+          </View>
+          <Sparkline
+            points={volumePoints}
+            compact
+            color={volumeColor}
+            height={32}
+            valueSuffix=" kg"
+            valueFormatter={formatKg}
           />
         </View>
       ) : null}
@@ -260,6 +367,18 @@ function ExerciseSection({
       </View>
     </View>
   );
+}
+
+/**
+ * Compact kg formatter used by the peak card + volume stats. Round to 1
+ * decimal, strip trailing .0 if the result is whole, and apply locale-
+ * aware grouping for large volumes (e.g. "1,200 kg" not "1200 kg").
+ */
+function formatKg(n: number): string {
+  const rounded = Math.round(n * 10) / 10;
+  return Number.isInteger(rounded)
+    ? rounded.toLocaleString()
+    : rounded.toFixed(1);
 }
 
 /**
@@ -360,6 +479,28 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#111827' },
   sectionMeta: { fontSize: 12, color: '#6b7280' },
+  // Phase 2b.10 lifetime-peak summary card — answers "what's your best
+  // ever on this lift" in one line above the trajectories.
+  peakCard: {
+    backgroundColor: '#fffbeb', // very pale amber, kin to the PR pill
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#fde68a',
+  },
+  peakLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#92400e',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  peakLine: { fontSize: 13, color: '#78350f', lineHeight: 18 },
+  peakNumber: { fontWeight: '800', color: '#451a03' },
+  peakDim: { color: '#92400e' },
+
   // Phase 2b.8 inline sparkline — slot above the set table so the curve
   // sits between the lift name and the rep log, reading top-down as
   // "what is this lift / how is it trending / what did we do today".

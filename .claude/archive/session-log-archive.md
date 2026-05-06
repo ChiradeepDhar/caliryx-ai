@@ -329,3 +329,34 @@ _Extracted from 50+ messages of conversation history on 2026-04-24._
 **Blockers:** None new. Carried: apply 0010 + 0011 migrations via `supabase db push`, renumber privacy migration → 0012, wire Sentry into ErrorBoundary.
 
 **Next:** On-device test of Pillar 4 + Feature C, then commit + push to GitHub. Then move to Feature B (Phase 2b.6 — workout templates).
+
+---
+
+## Checkpoint — 2026-05-02 (Session 11: Cuisine ranking visibility fix + ship)
+
+**Done:** Pillar 4 verified end-to-end on device, committed + pushed as `bc924ff` (origin/main now ahead by zero — synced). User flagged the cuisine ranking as "not showing any output properly" — logic was correct (verified empirically with Node test against IFCT seed) but the UX gave no signal that ranking was active. Made it observable.
+
+**Visibility fix — `lib/foods.ts`:** Two new exports — `isCuisineRankingActive(pref): boolean` (true iff `CUISINE_PATTERNS[pref]` is non-null, so internationals + no_preference + pan_indian correctly show false) and `CUISINE_LABEL: Record<CuisinePreference, string>` for human-readable hint copy ("South Indian", "North Indian", etc.).
+
+**Visibility fix — `app/food/search.tsx`:** Three additions, mirroring the diet-filter row's UX language:
+1. New `disableCuisineRanking` local state — session-scoped opt-out so power users can compare ranked vs unranked without leaving the screen.
+2. New "Sorted: South Indian first" hint row directly below the diet filter, with a Disable / Re-apply toggle. Hides cleanly when ranking is inactive (international / no preference / pan_indian, or pref unset).
+3. New `regional` prop on FoodRow — renders a small amber "Regional" pill next to the food name when `cuisineBoost(item, cuisinePref) === 1`. Pill only appears when ranking is active (so disabling the ranking removes both the sort AND the badges, no false signal).
+
+Added styles: `rowNameLine` (flexDirection row), `regionalPill` (amber bg #fef3c7, rounded), `regionalPillText` (amber #92400e, 11px 700).
+
+**Empirical regex verification:** Ran a one-shot Node script against the IFCT seed (`supabase/migrations/0007_seed_ifct_foods.sql` + 0006). Confirmed `CUISINE_PATTERNS.south_indian` matches Idli, Dosa, Sambar, Rasam, Coconut chutney, Medu vada. `CUISINE_PATTERNS.north_indian` matches Chapati, Biryani, Dal, Rajma, Paneer, Samosa, Pakora, Gulab jamun, Kheer, Aloo paratha, Naan. Search ordering verified correct on device once "Regional" pill exposed which rows were boosted.
+
+**Files (3):** lib/foods.ts (+2 exports ~25 lines), app/food/search.tsx (+disable state + hint row + Regional pill + 3 styles ~70 lines net), .claude/scheduled_tasks.lock (untracked, ignored).
+
+**Commit:** `bc924ff` — "Phase 2b.6 — Q&A backfill + India moat (Pillar 4)" — 19 files, +1575 / -64. Includes Feature C (Q&A backfill registry + generic editor) and Pillar 4 (cuisine ranking + visibility fix + fasting card + migration 0011 + EXTRA_PROFILE_FIELDS). Pushed: `5f9b318..bc924ff main -> main`. Branch up to date with origin/main.
+
+**Decisions:** Visibility-first over silent magic — ranking that users can't see is ranking that produces no perceived value. Mirroring the diet-filter row's UX language (Disable / Re-apply toggle) so the two filters feel sibling, not surprise. Amber pill (vs green/blue) intentional — same hue family as warning/highlight chips already used elsewhere, immediately readable as "this row is special". Pill conditional on `isCuisineRankingActive` AND `cuisineBoost === 1` so toggling Disable cleanly removes all signal, no leaked badges.
+
+**Bugs/fixes:** None — visibility fix landed in a single pass, lint + tsc clean.
+
+**Verification:** lint clean · tsc clean · on-device tested by user · cuisine ranking now produces visible "Sorted: <region> first" hint + per-row Regional pills · disable toggle working · pushed to GitHub successfully.
+
+**Blockers:** None new. Carried (unchanged): apply migrations 0010 + 0011 via `supabase db push`, renumber privacy migration → 0012 when authoring, wire Sentry into ErrorBoundary.
+
+**Next:** Begin Feature B — workout templates (Phase 2b.6, ~2 days). Saved templates as a first-class entity (vs ad-hoc "repeat last" smart-shelf which already shipped). Schema add: `workout_templates` table (user_id, name, position) + `workout_template_exercises` (template_id, exercise_id, position, target_sets/reps/weight optional). New modal for create/edit/delete; Workouts tab gets a "Templates" rail above history.

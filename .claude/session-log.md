@@ -29,7 +29,7 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Smart-shelf workouts   | ✅ shipped (Phase 2b.5) | app/(tabs)/workouts.tsx (RepeatLastBanner), lib/workouts.ts (useLastWorkoutExercises) |
 | AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1–R4: R4 plateau added 2b.7), app/(tabs)/progress.tsx |
 | Personal Records (PRs) | ✅ shipped (Phase 2b.7) | lib/analytics/pr-tracker.ts, lib/workouts.ts (useAllStrengthSets), app/workout/{session,details}.tsx, app/(tabs)/progress.tsx (Personal records section), components/weekly-recap-card.tsx (PR statline + footer copy) |
-| Per-lift sparkline     | ✅ shipped (Phase 2b.8) | components/sparkline.tsx (generic primitive), components/weight-chart.tsx (thin wrapper), lib/analytics/pr-tracker.ts (liftHistoryPerWorkout), app/workout/details.tsx (inline trajectory under each strength section), app/(tabs)/progress.tsx (PRRow → tap → workout details) |
+| Per-lift sparkline     | ✅ shipped (Phase 2b.8 + 2b.10) | components/sparkline.tsx, lib/analytics/pr-tracker.ts (liftHistoryPerWorkout + volumeHistoryPerWorkout), app/workout/details.tsx (lifetime-peak card + dual 1RM/volume sparklines under each strength section), app/(tabs)/progress.tsx (tappable PRRow) |
 | Profiles privacy RLS   | ✅ drafted (Phase 2b.9) | supabase/migrations/0012_profiles_privacy.sql — awaits `supabase db push` |
 | Storage policies (own) | ✅ drafted (Phase 2b.9) | supabase/migrations/0014_storage_policies.sql — awaits `supabase db push` |
 | Weekly recap + share   | ✅ shipped (Phase 2b.5) | lib/analytics/weekly-recap.ts, components/weekly-recap-card.tsx, app/recap/, lib/workouts.ts (useWeekBurn) |
@@ -72,37 +72,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-05-02 (Session 11: Cuisine ranking visibility fix + ship)
-
-**Done:** Pillar 4 verified end-to-end on device, committed + pushed as `bc924ff` (origin/main now ahead by zero — synced). User flagged the cuisine ranking as "not showing any output properly" — logic was correct (verified empirically with Node test against IFCT seed) but the UX gave no signal that ranking was active. Made it observable.
-
-**Visibility fix — `lib/foods.ts`:** Two new exports — `isCuisineRankingActive(pref): boolean` (true iff `CUISINE_PATTERNS[pref]` is non-null, so internationals + no_preference + pan_indian correctly show false) and `CUISINE_LABEL: Record<CuisinePreference, string>` for human-readable hint copy ("South Indian", "North Indian", etc.).
-
-**Visibility fix — `app/food/search.tsx`:** Three additions, mirroring the diet-filter row's UX language:
-1. New `disableCuisineRanking` local state — session-scoped opt-out so power users can compare ranked vs unranked without leaving the screen.
-2. New "Sorted: South Indian first" hint row directly below the diet filter, with a Disable / Re-apply toggle. Hides cleanly when ranking is inactive (international / no preference / pan_indian, or pref unset).
-3. New `regional` prop on FoodRow — renders a small amber "Regional" pill next to the food name when `cuisineBoost(item, cuisinePref) === 1`. Pill only appears when ranking is active (so disabling the ranking removes both the sort AND the badges, no false signal).
-
-Added styles: `rowNameLine` (flexDirection row), `regionalPill` (amber bg #fef3c7, rounded), `regionalPillText` (amber #92400e, 11px 700).
-
-**Empirical regex verification:** Ran a one-shot Node script against the IFCT seed (`supabase/migrations/0007_seed_ifct_foods.sql` + 0006). Confirmed `CUISINE_PATTERNS.south_indian` matches Idli, Dosa, Sambar, Rasam, Coconut chutney, Medu vada. `CUISINE_PATTERNS.north_indian` matches Chapati, Biryani, Dal, Rajma, Paneer, Samosa, Pakora, Gulab jamun, Kheer, Aloo paratha, Naan. Search ordering verified correct on device once "Regional" pill exposed which rows were boosted.
-
-**Files (3):** lib/foods.ts (+2 exports ~25 lines), app/food/search.tsx (+disable state + hint row + Regional pill + 3 styles ~70 lines net), .claude/scheduled_tasks.lock (untracked, ignored).
-
-**Commit:** `bc924ff` — "Phase 2b.6 — Q&A backfill + India moat (Pillar 4)" — 19 files, +1575 / -64. Includes Feature C (Q&A backfill registry + generic editor) and Pillar 4 (cuisine ranking + visibility fix + fasting card + migration 0011 + EXTRA_PROFILE_FIELDS). Pushed: `5f9b318..bc924ff main -> main`. Branch up to date with origin/main.
-
-**Decisions:** Visibility-first over silent magic — ranking that users can't see is ranking that produces no perceived value. Mirroring the diet-filter row's UX language (Disable / Re-apply toggle) so the two filters feel sibling, not surprise. Amber pill (vs green/blue) intentional — same hue family as warning/highlight chips already used elsewhere, immediately readable as "this row is special". Pill conditional on `isCuisineRankingActive` AND `cuisineBoost === 1` so toggling Disable cleanly removes all signal, no leaked badges.
-
-**Bugs/fixes:** None — visibility fix landed in a single pass, lint + tsc clean.
-
-**Verification:** lint clean · tsc clean · on-device tested by user · cuisine ranking now produces visible "Sorted: <region> first" hint + per-row Regional pills · disable toggle working · pushed to GitHub successfully.
-
-**Blockers:** None new. Carried (unchanged): apply migrations 0010 + 0011 via `supabase db push`, renumber privacy migration → 0012 when authoring, wire Sentry into ErrorBoundary.
-
-**Next:** Begin Feature B — workout templates (Phase 2b.6, ~2 days). Saved templates as a first-class entity (vs ad-hoc "repeat last" smart-shelf which already shipped). Schema add: `workout_templates` table (user_id, name, position) + `workout_template_exercises` (template_id, exercise_id, position, target_sets/reps/weight optional). New modal for create/edit/delete; Workouts tab gets a "Templates" rail above history.
 
 ---
 
@@ -224,4 +193,29 @@ Added styles: `rowNameLine` (flexDirection row), `regionalPill` (amber bg #fef3c
 
 **Next:** Apply the migrations via `supabase db push` and on-device sanity-check that nothing in the existing app broke. After that, the natural next bundles are: (a) Sunday recap push notification (closes recap loop, requires expo-notifications install — moderate risk), (b) Sentry wiring (observability foundation, requires SDK install — moderate risk), or (c) volume-trend sparkline on workout details (parallel to the 1RM trend, reuses the `<Sparkline>` primitive — low risk, low effort).
 
-**Follow-up (2026-05-06):** User attempted to apply `0014_storage_policies.sql` in the Supabase Dashboard SQL editor and hit `42501: must be owner of relation objects`. Root cause: `storage.objects` is owned by `supabase_storage_admin`; the SQL editor runs as `postgres` which can't manage policies on it. Migration was rewritten to wrap the bucket insert + the four policy operations + their catalog comments inside `DO $$ ... EXCEPTION WHEN insufficient_privilege ... $$` blocks. SQL-editor execution now emits a NOTICE and continues silently; `supabase db push` (CLI) still applies normally because the CLI has elevated privileges. Audit doc updated with the dual-context safety note. Result: the migration is idempotent across BOTH contexts, and on prod (where the dashboard policies already exist) the SQL-editor run is a clean no-op.
+**Follow-up (2026-05-06):** User attempted to apply `0014_storage_policies.sql` in the Supabase Dashboard SQL editor and hit `42501: must be owner of relation objects`. Root cause: `storage.objects` is owned by `supabase_storage_admin`; the SQL editor runs as `postgres` which can't manage policies on it. Migration was rewritten to wrap the bucket insert + the four policy operations + their catalog comments inside `DO $$ ... EXCEPTION WHEN insufficient_privilege ... $$` blocks. SQL-editor execution now emits a NOTICE and continues silently; `supabase db push` (CLI) still applies normally because the CLI has elevated privileges. Audit doc updated with the dual-context safety note. Result: the migration is idempotent across BOTH contexts, and on prod (where the dashboard policies already exist) the SQL-editor run is a clean no-op. Pushed as commit `f5f7c6b` "Phase 2b.9 follow-up — make 0014 SQL-editor-safe". User then verified all 5 migrations applied successfully on prod.
+
+---
+
+## Checkpoint — 2026-05-06 (Session 16: Phase 2b.10 — Volume sparkline + lifetime-peak summary card)
+
+**Done:** Phase 2b.10 shipped end-to-end at the code layer (lint + tsc clean). Direct lineage from 2b.8 — adds the second axis lifters track (volume) and a glanceable "lifetime peak" headline above each strength section's trajectories. Validates the `<Sparkline>` primitive in a second consumer context. No schema, no new dependencies, no native installs. Three files (1 helper + 1 screen + memory).
+
+**`lib/analytics/pr-tracker.ts` (+):** New `volumeHistoryPerWorkout(sets, exerciseId)` helper. Mirrors `liftHistoryPerWorkout` but aggregates total `weight × reps` per workout (sum across all sets of the lift in that session, NOT max). The "sum vs. max" choice is load-bearing: a 5-set session at 80 kg × 8 (3,200 kg total) reflects more genuine work than a single 85 kg × 5 PR (425 kg). Plotting only the best set would invert that relationship and reward power-singles over hypertrophy work. New `VolumeTrajectoryPoint` type returned. Like `liftHistoryPerWorkout`, `at` field bumps to the LAST set's timestamp in the workout (so the bubble shows when the session concluded its volume contribution). Strength-only; cardio/mobility/sport return empty.
+
+**`app/workout/details.tsx`:** Three additions to each strength `ExerciseSection`:
+1. **Lifetime peak summary card** — pale-amber bordered card directly under the section header with one-line copy: "100 kg × 5 · est. 1RM 117 kg · best volume 1,200 kg". Strength-only; hidden cleanly when the lift has no logged sets. `peakSummaries` Map computed once at the screen level via `bestEverByExercise(allStrengthSets)`, threaded into each section in O(1). New `formatKg` helper handles whole-number stripping ("100 kg" not "100.0 kg") + locale grouping ("1,200 kg") in one place.
+2. **Volume trend sparkline** — second `<Sparkline>` directly below the existing 1RM trend. Indigo `#4f46e5` (vs. the 1RM curve's `#111827` neutral / `#059669` green-when-at-peak) so the eye reads it as a distinct axis, not a continuation. Stats line shows "peak X kg" + an "off peak" annotation when the latest session is <75% of the lifetime peak (volume regression cue without recolouring the curve — two colour-coded curves stacked is visually noisy). Hidden when <2 sessions logged, paired with the 1RM sparkline so the layout shows both or neither.
+3. **`peakSummary` prop** threaded into `ExerciseSection` from the screen-level `peakSummaries` Map. Cardio/mobility/sport sections receive `undefined` and skip the peak card.
+
+**Files (3 changed + memory):** lib/analytics/pr-tracker.ts (+`volumeHistoryPerWorkout` ~70 lines), app/workout/details.tsx (+peakSummaries memo + threaded prop + peak card render + volume sparkline render + ~30 lines of styles for `peakCard` / `peakLabel` / `peakLine` / `peakNumber` / `peakDim`), .claude/context-hints.md (analytics entry extended), .claude/session-log.md (this checkpoint, live arch map flips Per-lift sparkline to mention 2b.8 + 2b.10), .claude/archive/session-log-archive.md (Session 11 archived per auto-maintenance).
+
+**Decisions:** Sum-not-max for volume trajectory — workload totals are the meaningful trend; max-set would invert volume vs. peak power. Indigo for volume curve — distinct from the 1RM curve's neutral/green so the two axes read as separate stories. "Off peak" annotation in stats text rather than recolouring the volume curve when regressed — two colour-coded curves stacked is noisy; the annotation is the right amount of signal. Lifetime peak card amber-tinted (matching the 🏆 PR pill family) — primes the user that this section is about the strength achievement, not generic stats. `formatKg` helper centralised — three places needed the same logic (peak card, volume stats line, volume sparkline bubble) and inline `toFixed` calls were drifting. Computed `peakSummaries` Map once at the screen level — calling `bestEverByExercise` per section would walk the full strength history N times per render.
+
+**Bugs/fixes:** First pass of `formatKg` had a broken chain (`.replace(/\.0$/, '').toLocaleString` on a string) — caught + fixed before commit. Final form: `Math.round(n * 10) / 10` then branch on `Number.isInteger` for grouping vs. fixed-point.
+
+**Verification:** lint clean · tsc clean. Awaiting on-device test of: (1) lifetime peak card appears above the trajectories on each strength section; (2) volume sparkline appears below the 1RM sparkline (indigo, distinct from 1RM curve); (3) "off peak" annotation appears when latest volume <75% of lifetime peak; (4) all hide cleanly on first-time lifts (<2 sessions); (5) cardio/mobility/sport sections still render unchanged.
+
+**Blockers:** None new. Carried: Sentry wiring (deferred — needs `@sentry/react-native` install + Expo config-plugin wizard run + iOS/Android rebuild). Finding 4 (`post_likes` RLS) ships with social features.
+
+**Next:** On-device verification, then commit + push. Beyond 2b.10: Sunday recap push notification (closes the recap loop, requires `expo-notifications` install — moderate risk), Sentry wiring (observability foundation, requires SDK install — moderate risk), R5 volume-regression insight rule (small additive — surfaces the "off peak" signal in the deterministic rules engine), or social features (now unblocked by 0012 privacy migration — friendships UI, post composer, post feed, but multi-session scope).
