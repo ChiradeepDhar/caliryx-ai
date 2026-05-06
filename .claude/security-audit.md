@@ -150,12 +150,25 @@ create policy "progress_photos own delete" on storage.objects
 ```
 
 **Drafted as `supabase/migrations/0014_storage_policies.sql` in Phase 2b.9.**
-The migration is idempotent: bucket creation uses `on conflict do nothing`,
-each policy uses `drop policy if exists` before re-creating with the
-canonical text. Re-applying against a project where the dashboard
-policies already exist is a no-op for behaviour but DOES rewrite policy
-text to match the migration source-of-truth — so verify the dashboard
-versions match before running `supabase db push` against prod.
+The migration is idempotent: bucket creation uses `on conflict do
+nothing`, each policy uses `drop policy if exists` before re-creating
+with the canonical text. Re-applying against a project where the
+dashboard policies already exist is a no-op for behaviour but DOES
+rewrite policy text to match the migration source-of-truth — so verify
+the dashboard versions match before running `supabase db push` against
+prod.
+
+**Dual-context safety (added 2026-05-06):** `storage.objects` is owned by
+the `supabase_storage_admin` role, not by `postgres`. Running this
+migration in the Supabase Dashboard SQL editor (which executes as
+`postgres`) would normally fail with `42501: must be owner of relation
+objects`. The migration is therefore wrapped in `DO $$ ... EXCEPTION
+WHEN insufficient_privilege ... $$` blocks: in the SQL editor the
+privileged operations gracefully no-op with a NOTICE; via `supabase
+db push` (which uses elevated privileges) they apply normally. This
+means the migration is safe to run in either context — the SQL-editor
+path simply relies on the equivalent dashboard policies that are
+already in place on prod.
 
 ### Finding 3 — MEDIUM — `foods.source <> 'custom'` is world-readable
 
