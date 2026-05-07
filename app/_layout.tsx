@@ -94,6 +94,14 @@ function AuthGate() {
         name="template"
         options={{ headerShown: false, presentation: 'modal' }}
       />
+      {/* Social hub modal (Profile tab → Friends). Single screen with
+          Search / Requests / Friends pill tabs. Phase 2c.1 — Phase 3
+          kickoff. Powered by migration 0015's SECURITY DEFINER
+          search_profiles_by_name function. */}
+      <Stack.Screen
+        name="social"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }

@@ -48,7 +48,8 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Plate-photo AI         | ❌ deferred             | — |
 | Custom plan generator  | ❌ deferred             | — |
 | Workout PR/1RM tracker | ❌ deferred             | — |
-| Social (friends/posts) | ❌ schema only          | tables exist; no UI |
+| Social — friend system | ✅ shipped (Phase 2c.1) | lib/social.ts, app/social/{_layout,index}.tsx, supabase/migrations/0015_friend_search.sql, app/(tabs)/profile.tsx (Friends entry), app/_layout.tsx (modal route) |
+| Social — posts + feed  | ❌ schema only          | posts/post_likes tables exist; UI deferred to next iteration |
 | Apple sign-in          | ❌ deferred past P1     | — |
 
 **Migrations carry-forward:** privacy migration originally planned as 0010 must be renumbered to **0012** since 0010 is the exercises seed and 0011 is the fasting-mode columns.
@@ -72,68 +73,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-05-03 (Session 13: Phase 2b.7 — PR / 1RM tracker + 4 loop enhancements)
-
-**Done:** Phase 2b.7 shipped end-to-end at the code layer. Strength PR tracker over existing `workout_sets` — zero schema change, pure-function analytics in the same lineage as Phase 2b.3e/2b.5. Three PR types tracked per exercise (heaviest weight, best Epley 1RM, best single-set volume) so users who train high-rep/hypertrophy aren't under-celebrated. Two-commit ship: core (`de2c630` — analytics + hook + session/details/progress wiring) and loops (this session — R4 plateau insight + weekly-recap PR tile).
-
-**New file — `lib/analytics/pr-tracker.ts` (~480 lines):** Pure functions over `WorkoutSetWithExercise[]`. `epley1RM(w, r)` → 1RM estimate (collapse to weight when reps=1). `setPRTypes(set, prior)` per-set predicate returning the 0–3 PR types broken. `prSetIds(sets)` → `Set<string>` of badge-eligible set IDs (single-pass walk through chronologically-sorted strength sets). `bestEverByExercise(sets)` → `Map<exerciseId, LiftPRSummary>` with bestWeightKg + bestWeightReps + est1RM + bestVolumeKg + achievedAt anchored on the 1RM-record. `detectNewPRs({priorSets, currentSets})` → `PRRecord[]` for the session-end celebration; collapses multiple PR-breaking sets in the same workout to one record per (exercise × type). `formatPRLine(pr)` → human-readable "Bench Press — new PR: 85 kg × 3 (was 82.5 kg)". `volumeForWorkout` / `volumeForExerciseInWorkout` for the cheap volume bonus. `weeklyPRCount(sets, start, end)` → count of PR-breaking sets inside a window (powers the weekly-recap tile). `liftPlateau(sets, now, threshold=42)` → most-stalled lift with ≥3 sets and ≥6 weeks since last 1RM PR (powers R4). `topRecentPRs(map, limit=5)` for the Personal Records section.
-
-**Modified — `lib/workouts.ts`:** New `workoutKeys.allStrengthSets` user-scoped cache key + `useAllStrengthSets()` hook. Single joined query (`*, exercise:exercises(*)`), strength filter applied client-side (Supabase doesn't easily filter on joined relation). Invalidated by `useAddSet` / `useUpdateSet` / `useDeleteSet` so a freshly-logged PR refreshes everywhere immediately.
-
-**Save-time celebration — `app/workout/session.tsx`:** Snapshots `allStrengthQ.data` BEFORE `endMutation.mutateAsync` (because useEndWorkout invalidates the cache on success — comparing post-await would compare the workout to itself). Filters out the current workout's own sets to form `priorSets`. After successful end (and only when result != null — i.e. not the empty-workout cleanup path), runs `detectNewPRs`, fires success haptic, shows Alert with "🏆 N new PRs!" header + each line via `formatPRLine`. Single "Nice" button dismisses to root.
-
-**🏆 badges — `app/workout/details.tsx`:** Computes `prSetIds` over the all-strength cache (memoised). Each set row whose id is in the set gets an amber wash background + an amber pill ("🏆 PR"). Subtle visual change so the badge reads at a glance without making the table noisy.
-
-**Personal Records section — `app/(tabs)/progress.tsx`:** Top-5 recent PRs slotted between weight milestones and the chart. New `PRRow` component with trophy + exercise name + "{kg} × {reps} · est. 1RM {kg}" subline + relative date pill ("3d ago", "last week", "2mo ago"). Section + heading hide cleanly when the user has no strength history. `useFocusEffect` + RefreshControl both refetch the cache.
-
-**R4 plateau insight — `lib/analytics/insights.ts`:** New `liftPlateauInsight({strengthSets, now})` rule. Most-stalled strength lift with ≥3 sets logged AND last 1RM PR ≥6 weeks old. Tone neutral; copy steers toward "try a deload week" rather than scolding. Wired into `runInsightRules` as the 4th candidate; takes optional `strengthSets` arg (hides cleanly when caller doesn't pass it). Progress-tab consumer now feeds `allStrength.data` into the runner. Header doc updated to describe R4.
-
-**Weekly recap PR tile — `lib/analytics/weekly-recap.ts` + `components/weekly-recap-card.tsx`:** New `prsThisWeek: number` field on the `WeeklyRecap` shape, populated via `weeklyPRCount` when the optional `strengthSets` arg is passed. `isRecapWorthShowing` now also returns true when `prsThisWeek > 0` (a strength-only user with no food logs / no weigh-ins still earned a recap). Banner footer copy: "🏆 N PRs this week · tap to share" replaces the "X kcal burned" line when at least one PR landed. Hero gets a new statline alongside the protein one: "🏆 N new lifetime PRs this week". Both Home (`app/(tabs)/index.tsx`) and recap modal (`app/recap/index.tsx`) callers updated to pass `strengthSets` from `useAllStrengthSets`.
-
-**Files (10 modified + 1 new):** lib/analytics/pr-tracker.ts (NEW ~480 lines), lib/workouts.ts (+useAllStrengthSets + 3 invalidations), lib/analytics/insights.ts (R4 rule + runner extension + import), lib/analytics/weekly-recap.ts (+prsThisWeek + import), components/weekly-recap-card.tsx (banner footer + hero PR statline + isRecapWorthShowing), app/workout/session.tsx (celebration), app/workout/details.tsx (🏆 badges + styles), app/(tabs)/progress.tsx (Personal Records section + PRRow + relative-date helper + insights wiring), app/(tabs)/index.tsx (strengthSets → recap), app/recap/index.tsx (strengthSets → recap), .claude/context-hints.md + .claude/session-log.md (live arch map + Personal Records section).
-
-**Decisions:** Three PR types not one — high-rep / volume work is genuine progress; tracking only "heaviest weight" under-celebrates hypertrophy lifters. Strength-only first cut — cardio "PRs" (5K time, longest run) need distance/pace math and a different module. Personal Records sorted by recency (not raw weight) — fresh PRs are the "look what you just did" signal worth showing; a 6-month-old deadlift max isn't actionable. Snapshot-before-mutate pattern in session.tsx — comparing to the post-invalidation refetch would compare the workout to itself, fire false negatives. Delete-then-recompute on `useDeleteSet` — removing a PR-breaking set should un-set its PR. R4 takes optional `strengthSets` so the runner stays backwards-compatible (callers who don't pass it just don't get R4). 1RM (not weight or volume) anchors `liftPlateau` because flat 1RM means genuine non-progression — flat weight + climbing reps is still progress. Banner footer rotation: PR copy beats burn-kcal copy when both are available — the trophy is the more emotive signal.
-
-**Bugs/fixes:** None.
-
-**Verification:** lint clean · tsc clean (mid-checkpoint and final). Awaiting on-device test of: (1) save-time celebration fires on a heavier-than-ever bench set; (2) 🏆 pills render correctly on details for that workout; (3) Personal Records section appears with the new PR at the top; (4) R4 surfaces after 6 weeks of no PR on a tracked lift; (5) weekly recap banner footer + hero statline reflect this week's PR count.
-
-**Mid-checkpoint commit:** `de2c630` — "Phase 2b.7 (1/2) — PR + volume analytics core" — pushed to origin/main. 7 files (1 new + 6 modified), +799 / −11.
-
-**Blockers:** None new. Carried: apply migrations 0010 + 0011 + 0013 via `supabase db push`, author privacy migration as 0012, wire Sentry into ErrorBoundary.
-
-**Next:** On-device verification of the 5 PR surfaces, then ship the loops commit (R4 plateau + weekly-recap PR tile). Beyond Phase 2b.7: Sunday recap push notification (small), or privacy migration 0012 (security; clears long-standing carry-forward), or per-exercise lift sparkline on workout details (deepens PR feature).
-
----
-
-## Checkpoint — 2026-05-04 (Session 14: Phase 2b.8 — Per-exercise lift sparkline + tappable PR rows)
-
-**Done:** Phase 2b.8 shipped end-to-end at the code layer (lint + tsc clean). Closes the visual gap between Phase 2b.7's snapshot ("here's your PR") and the trajectory ("here's how you got there"). Generic `<Sparkline>` primitive extracted from `WeightChart` so future progression curves (cardio pace, macro trends) reuse the same engine. Inline est. 1RM sparkline now sits under each strength section on workout details. Personal Records rows on Progress are tappable — tap → workout where the PR was set. No new dependencies, no schema, no native installs.
-
-**New file — `components/sparkline.tsx` (~270 lines):** Pure-RN line chart, no SVG. Two render modes: default (interactive — tappable dots, hover bubble with value + date) and `compact` (smaller dots, no bubble, no label spacing — for inline embedding under list rows or section headers). Configurable `valueSuffix`, `valueFormatter`, `dotSize`, `height`, `color`, `trackColor`, `label`. The rendering math + accessibility wiring used to live in `weight-chart.tsx`; promoted here so weight-specific copy doesn't leak into other surfaces.
-
-**Refactored — `components/weight-chart.tsx` (~30 lines):** Thin wrapper over `<Sparkline>` that pre-fills the weight-specific defaults (' kg' suffix + `toFixed(1)` formatter). Existing Progress-tab call site untouched — same `<WeightChart points={...} label="Weight (kg) over time" />` API.
-
-**`lib/analytics/pr-tracker.ts` (+):** New `liftHistoryPerWorkout(sets, exerciseId)` helper. Returns `LiftTrajectoryPoint[]` — one est. 1RM data point per workout containing the exercise (the BEST set's 1RM, not all sets). Why one point per workout: 3–5 sets per session would produce a noisy spike pattern dominated by warm-up vs. working sets; the session's peak is the meaningful "what did you do today" signal. Empty when `< 2` sessions logged — caller hides the sparkline (one dot isn't a trajectory).
-
-**`app/workout/details.tsx` (+ `<Sparkline compact>`):** Each strength `ExerciseSection` gets an inline est. 1RM trajectory above its set table. Header row: "EST. 1RM TREND · N sessions · peak X.X kg". Sparkline color flips green (#059669) when the latest session's 1RM ties or exceeds the lifetime peak — a wordless "you're on top" cue without needing a separate annotation. Hidden cleanly on first-time lifts (< 2 sessions). Strength-only; cardio/mobility/sport sections render unchanged.
-
-**`app/(tabs)/progress.tsx` (Personal Records → tappable):** `PRRow` now wraps in a `Pressable` with chevron + pressed state. Tap pushes `/workout/details?id=<workoutId>` using `summary.workoutId` from the existing `LiftPRSummary` shape. Closes the loop: see PR row → tap → see the workout where it landed (with the 🏆 pill + sparkline confirming the moment).
-
-**Files (5):** components/sparkline.tsx (NEW ~270 lines), components/weight-chart.tsx (refactor to ~30 lines), lib/analytics/pr-tracker.ts (+`liftHistoryPerWorkout` ~60 lines), app/workout/details.tsx (+import + thread `allStrengthSets` into ExerciseSection + trajectory render + 4 styles), app/(tabs)/progress.tsx (+`onPress` prop on PRRow + `Pressable` wrap + chevron style + caller wiring) + memory triumvirate.
-
-**Decisions:** Refactor over duplicate — extracting `<Sparkline>` instead of copy-pasting the chart math means the next progression-curve feature (cardio pace, macro trends) is one component away. `compact` mode default-disables the hover bubble + tap targets — inline contexts have a parent `ScrollView`, and a tap target on a tiny dot would swallow scroll gestures. One point per workout for trajectories — multiple sets create noise. Green-when-tied colour switch over a separate annotation badge — the colour itself reads as the answer ("you're at peak"), no extra chrome. Tappable PRRow uses the existing `workoutId` field — zero data layer change, just a navigation handler. Keep WeightChart as a thin wrapper rather than changing the Progress tab import — backwards-compat costs ~30 lines vs. touching another file.
-
-**Bugs/fixes:** None.
-
-**Verification:** lint clean · tsc clean. Awaiting on-device test of: (1) inline sparkline appears under strength sections in workout details after >=2 sessions of the lift; (2) green tint when current session ties/exceeds lifetime peak; (3) tap PR row on Progress → workout details opens with that PR's session prefilled; (4) Weight chart on Progress still renders correctly (regression check on the wrapper refactor).
-
-**Blockers:** None new. Carried: apply migrations 0010 + 0011 + 0013 via `supabase db push`, author privacy migration as 0012, wire Sentry into ErrorBoundary.
-
-**Next:** On-device verification, then commit + push. Strong follow-up candidates: privacy migration 0012 (small, clears long-standing carry-forward), Sunday recap push notification (closes recap loop), Sentry wiring (observability foundation), or volume-trend sparkline (parallel to 1RM trend on details — uses the same primitive).
 
 ---
 
@@ -240,3 +179,33 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Blockers:** None new. Carried: Sentry wiring (deferred), Finding 4 post_likes RLS (ships with social).
 
 **Next:** On-device verification of per-meal macros, then pick next bundle. Strong candidates: (a) Social features kickoff — but first needs migration 0015 to add a SECURITY DEFINER `search_profiles_by_name` function because the 0012 `profiles_public` view with `security_invoker = true` correctly defers to caller's RLS (which is now self-or-friend), so the view alone can't power friend discovery across non-friends. Two-file commit: migration + lib/social.ts data layer + UI. (b) Sunday recap push — `expo-notifications` install + native rebuild (moderate risk). (c) Sentry wiring — SDK install + Expo wizard + native rebuild.
+
+---
+
+## Checkpoint — 2026-05-07 (Session 19: Phase 2c.1 — Social kickoff / Phase 3 first installment)
+
+**Done:** Phase 3 has begun. Friend system shipped end-to-end at the code layer — single screen with Search / Requests / Friends pill tabs, full data layer over the existing `friendships` table from migration 0001, and migration 0015 to close the cross-user discovery gap left by 0012's `profiles_public` view. Lint + tsc clean. Privacy migration 2b.9 has been sitting fully shipped with no consumer for several sessions; this commit puts it to work.
+
+**New migration — `0015_friend_search.sql`:** SECURITY DEFINER function `search_profiles_by_name(query text)` returning `(id, display_name, avatar_url)` for ilike matches. The function bypasses RLS on `profiles` (necessary because 0012 tightened SELECT to self-or-friend, so callers cannot see strangers' rows even via the `profiles_public` view's `security_invoker = true` semantics). Bounded privilege escalation: exposes ONLY the three safe columns, requires query length ≥ 2 (prevents enumeration scrapes), excludes self + anyone with an existing friendship row (results are always actionable strangers), limits to 20. `set search_path = public, pg_temp` locks down schema-injection. EXECUTE revoked from public, granted only to `authenticated`. Catalog comment ties it back to the audit gap.
+
+**New file — `lib/social.ts` (~280 lines):** Full friend system data layer. Hooks: `useSearchProfiles(query)` (RPC, ≥2 char gate, `keepPreviousData` for typing UX), `useFriendships()` (joined w/ counterparty profile via batched `profiles` lookup; pending requests from non-friend strangers fall back to "User <uuid prefix>" placeholder since the tightened RLS won't let us read their display_name — acceptable v1 UX), `useSendFriendRequest(addresseeId)` (insert pending), `useAcceptFriendRequest(friendshipId)` (status flip with addressee guard — caller must be the recipient), `useDeleteFriendship(friendshipId)` (single op for decline / cancel / unfriend — they're the same operation), `partitionFriendships` selector splitting accepted vs incoming-pending vs outgoing-pending. Single user-scoped cache key invalidated by every mutation.
+
+**New files — `app/social/_layout.tsx` + `app/social/index.tsx` (~470 lines):** Modal stack with one screen. Three pill tabs (Friends / Requests / Search) with the Requests pill carrying a count + red dot badge when incoming pending > 0 — pressure visible without entering the tab. Search tab: text input, `≥ 2 chars` gate matches the RPC's server-side guard, results list with "Add" button, empty state coaches "type at least 2 letters". Requests tab: split into Incoming (Accept / Decline buttons) and Sent (dimmed, Cancel button). Friends tab: list of accepted friendships, long-press → Alert with Unfriend. First-letter avatar bubble (no profile-photo upload yet) gives each row a distinct visual anchor. Haptics on send/accept actions.
+
+**Modified — `types/database.ts`:** Added `search_profiles_by_name` entry to the Functions section so `supabase.rpc('search_profiles_by_name', { query })` typechecks. Returns array of `{id, display_name | null, avatar_url | null}`.
+
+**Modified — `app/_layout.tsx`:** Registered `social` as a `presentation: 'modal'` group alongside food / measurement / workout / recap / profile / template.
+
+**Modified — `app/(tabs)/profile.tsx`:** Added "Friends" entry below the Preferences row using the same `prefsRow` component pattern. 👥 emoji + "Find people, accept requests" subtitle.
+
+**Files (5 new + 4 modified + memory triumvirate + auto-archive):** supabase/migrations/0015_friend_search.sql (NEW ~70 lines), lib/social.ts (NEW ~280 lines), app/social/_layout.tsx (NEW), app/social/index.tsx (NEW ~470 lines), types/database.ts (+`search_profiles_by_name` RPC entry), app/_layout.tsx (+social modal route), app/(tabs)/profile.tsx (+Friends entry), CLAUDE.md (Tables list, migrations list, Phase 2c.1 entry, "What is partially built" gets social, "What is NOT built yet" updated to mention posts/feed deferred), .claude/context-hints.md (new "Social hub modal" section + listed all the supporting files), .claude/session-log.md (this checkpoint, live arch map flips Social — friend system to ✅, posts/feed remains schema-only, Sessions 13 + 14 archived per auto-maintenance to keep live log at 5 entries: 15-19).
+
+**Decisions:** Three tabs in one screen vs. separate routes — search → send → wait → see them in friends is a single conceptual flow; one screen with internal tabs avoids back-stack ping-pong. Ship Search + Requests + Friends together in one commit rather than just Search — search-only is broken UX because user B has no way to see/act on user A's request. SECURITY DEFINER function over a more permissive RLS policy on `profiles` — a function is a single, named, auditable surface that callers must invoke deliberately, not implicitly via `select=*`. Min 2 chars + limit 20 for search prevent userbase enumeration. Single mutation `useDeleteFriendship` for decline/cancel/unfriend — the underlying operation is identical (delete row); callers wrap in different confirmation copy. Pending-friendship counterparty-profile fallback to "User <uuid prefix>" — under tightened RLS we can't read a stranger's display_name even when they sent us a request; UUID prefix is at least a stable identifier, and this is a v1 acceptable degradation that goes away when we add a batch RPC. Addressee guard in useAcceptFriendRequest — RLS allows update by either party, but only the recipient should be able to flip status; double-checking in the data layer prevents a malicious requester from bypassing recipient consent.
+
+**Bugs/fixes:** Caught one TypeScript error during tsc — `supabase.rpc('search_profiles_by_name', ...)` failed because the hand-written `Database['public']['Functions']` only knew about `delete_current_user`. Added the new RPC's typed entry to types/database.ts and tsc went clean. Reminder for future: every SECURITY DEFINER function added in a migration needs a matching entry in the hand-written types until we move to `supabase gen types`.
+
+**Verification:** lint clean · tsc clean. Awaiting `supabase db push` to apply migration 0015 (the search RPC won't resolve before then) + on-device test of: (1) search for a known display_name, results appear, exclude self; (2) tap "Add" → request lands; (3) on the receiving account, Requests tab shows the incoming request with Accept / Decline; (4) Accept flips status; both accounts now see each other in Friends tab; (5) long-press a friend → Unfriend; (6) Cancel on outgoing pending; (7) empty states all read coherently.
+
+**Blockers:** Carried: Sentry wiring (deferred — needs `@sentry/react-native` install + Expo config-plugin wizard run + iOS/Android rebuild). Migration 0015 awaiting `supabase db push`. Finding 4 (`post_likes` RLS tightening) ships with the post-feed iteration.
+
+**Next:** On-device verification of friend system after `supabase db push`. Then natural follow-ups: post composer + feed (the next slice of social — `posts` and `post_likes` tables already exist; Finding 4 RLS tightening ships there), friend-request push notification (which would also unblock the 2b.5 Sunday recap push), or batch profile-resolution RPC to fix the "User <uuid>" placeholder for incoming requests from strangers.

@@ -207,6 +207,27 @@
                                            getExpandedProfileFieldLabel
 - components/complete-profile-banner.tsx — Card on Profile tab; hides at 100% complete
 
+## Social hub modal (Phase 2c.1 — Phase 3 kickoff)
+- app/social/_layout.tsx                — Modal stack
+- app/social/index.tsx                  — Single screen, three pill tabs (Search / Requests /
+                                           Friends). Powered by lib/social.ts hooks. Long-press
+                                           on a friend row → Alert with Unfriend. Search results
+                                           exclude self + anyone with an existing friendship row.
+- lib/social.ts                         — Friend system data layer. Hooks: useSearchProfiles
+                                           (RPC via search_profiles_by_name), useFriendships
+                                           (joined w/ counterparty profile), useSendFriendRequest,
+                                           useAcceptFriendRequest, useDeleteFriendship (decline /
+                                           cancel / unfriend — single op). partitionFriendships
+                                           selector splits accepted vs incoming vs outgoing.
+- supabase/migrations/0015_friend_search.sql — SECURITY DEFINER search_profiles_by_name(query)
+                                           function. Bypasses tightened profiles RLS but exposes
+                                           only (id, display_name, avatar_url). Min 2 chars,
+                                           excludes self + existing friendships, limit 20.
+                                           EXECUTE granted to authenticated only.
+- app/(tabs)/profile.tsx                — "Friends" entry below Preferences row.
+- app/_layout.tsx                       — Registers `social` modal route alongside food /
+                                           measurement / workout / recap / profile / template.
+
 ## Profile-tab Q&A backfill modal (Phase 2b.6 — feature C)
 - app/profile/_layout.tsx               — Modal stack
 - app/profile/edit.tsx                  — Field list + completeness header (X of Y answered)

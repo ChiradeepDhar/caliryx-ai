@@ -361,6 +361,22 @@ export type Database = {
         Args: Record<string, never>;
         Returns: void;
       };
+      /**
+       * Searches `profiles` by display_name (case-insensitive ilike,
+       * minimum 2 chars). SECURITY DEFINER bypass over the tightened
+       * profiles RLS — exposes ONLY (id, display_name, avatar_url) for
+       * non-friend strangers. Excludes self + anyone with an existing
+       * friendship row. Limit 20 results. Defined in migration
+       * 0015_friend_search.sql.
+       */
+      search_profiles_by_name: {
+        Args: { query: string };
+        Returns: {
+          id: string;
+          display_name: string | null;
+          avatar_url: string | null;
+        }[];
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

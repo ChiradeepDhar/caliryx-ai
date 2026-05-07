@@ -110,6 +110,21 @@ export default function ProfileScreen() {
           <Text style={styles.prefsChevron}>›</Text>
         </Pressable>
 
+        {/* Friends entry — Phase 2c.1 (Phase 3 kickoff). Opens the social
+            hub modal: Search / Requests / Friends. */}
+        <Pressable
+          style={styles.prefsRow}
+          onPress={() => router.push('/social')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.prefsEmoji}>👥</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.prefsLabel}>Friends</Text>
+            <Text style={styles.prefsSub}>Find people, accept requests</Text>
+          </View>
+          <Text style={styles.prefsChevron}>›</Text>
+        </Pressable>
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Goals</Text>
           <Row
