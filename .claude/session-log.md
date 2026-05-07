@@ -49,7 +49,7 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Custom plan generator  | ❌ deferred             | — |
 | Workout PR/1RM tracker | ❌ deferred             | — |
 | Social — friend system | ✅ shipped (Phase 2c.1) | lib/social.ts, app/social/{_layout,index}.tsx, supabase/migrations/0015_friend_search.sql, app/(tabs)/profile.tsx (Friends entry), app/_layout.tsx (modal route) |
-| Social — posts + feed  | ✅ shipped (Phase 2c.2) | lib/posts.ts, app/feed/{_layout,index,compose}.tsx, supabase/migrations/0016_post_likes_privacy.sql, lib/validation/schemas.ts (postSchema), app/(tabs)/profile.tsx (Feed entry) |
+| Social — posts + feed  | ✅ shipped (Phase 2c.2 + 2c.3) | lib/posts.ts (+`formatPRPostBody` 2c.3), app/feed/{_layout,index,compose}.tsx, supabase/migrations/0016_post_likes_privacy.sql, lib/validation/schemas.ts (postSchema), app/(tabs)/profile.tsx (Feed entry), app/workout/session.tsx (Share with friends button on PR celebration — 2c.3) |
 | Apple sign-in          | ❌ deferred past P1     | — |
 
 **Migrations carry-forward:** privacy migration originally planned as 0010 must be renumbered to **0012** since 0010 is the exercises seed and 0011 is the fasting-mode columns.
@@ -73,31 +73,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-05-06 (Session 16: Phase 2b.10 — Volume sparkline + lifetime-peak summary card)
-
-**Done:** Phase 2b.10 shipped end-to-end at the code layer (lint + tsc clean). Direct lineage from 2b.8 — adds the second axis lifters track (volume) and a glanceable "lifetime peak" headline above each strength section's trajectories. Validates the `<Sparkline>` primitive in a second consumer context. No schema, no new dependencies, no native installs. Three files (1 helper + 1 screen + memory).
-
-**`lib/analytics/pr-tracker.ts` (+):** New `volumeHistoryPerWorkout(sets, exerciseId)` helper. Mirrors `liftHistoryPerWorkout` but aggregates total `weight × reps` per workout (sum across all sets of the lift in that session, NOT max). The "sum vs. max" choice is load-bearing: a 5-set session at 80 kg × 8 (3,200 kg total) reflects more genuine work than a single 85 kg × 5 PR (425 kg). Plotting only the best set would invert that relationship and reward power-singles over hypertrophy work. New `VolumeTrajectoryPoint` type returned. Like `liftHistoryPerWorkout`, `at` field bumps to the LAST set's timestamp in the workout (so the bubble shows when the session concluded its volume contribution). Strength-only; cardio/mobility/sport return empty.
-
-**`app/workout/details.tsx`:** Three additions to each strength `ExerciseSection`:
-1. **Lifetime peak summary card** — pale-amber bordered card directly under the section header with one-line copy: "100 kg × 5 · est. 1RM 117 kg · best volume 1,200 kg". Strength-only; hidden cleanly when the lift has no logged sets. `peakSummaries` Map computed once at the screen level via `bestEverByExercise(allStrengthSets)`, threaded into each section in O(1). New `formatKg` helper handles whole-number stripping ("100 kg" not "100.0 kg") + locale grouping ("1,200 kg") in one place.
-2. **Volume trend sparkline** — second `<Sparkline>` directly below the existing 1RM trend. Indigo `#4f46e5` (vs. the 1RM curve's `#111827` neutral / `#059669` green-when-at-peak) so the eye reads it as a distinct axis, not a continuation. Stats line shows "peak X kg" + an "off peak" annotation when the latest session is <75% of the lifetime peak (volume regression cue without recolouring the curve — two colour-coded curves stacked is visually noisy). Hidden when <2 sessions logged, paired with the 1RM sparkline so the layout shows both or neither.
-3. **`peakSummary` prop** threaded into `ExerciseSection` from the screen-level `peakSummaries` Map. Cardio/mobility/sport sections receive `undefined` and skip the peak card.
-
-**Files (3 changed + memory):** lib/analytics/pr-tracker.ts (+`volumeHistoryPerWorkout` ~70 lines), app/workout/details.tsx (+peakSummaries memo + threaded prop + peak card render + volume sparkline render + ~30 lines of styles for `peakCard` / `peakLabel` / `peakLine` / `peakNumber` / `peakDim`), .claude/context-hints.md (analytics entry extended), .claude/session-log.md (this checkpoint, live arch map flips Per-lift sparkline to mention 2b.8 + 2b.10), .claude/archive/session-log-archive.md (Session 11 archived per auto-maintenance).
-
-**Decisions:** Sum-not-max for volume trajectory — workload totals are the meaningful trend; max-set would invert volume vs. peak power. Indigo for volume curve — distinct from the 1RM curve's neutral/green so the two axes read as separate stories. "Off peak" annotation in stats text rather than recolouring the volume curve when regressed — two colour-coded curves stacked is noisy; the annotation is the right amount of signal. Lifetime peak card amber-tinted (matching the 🏆 PR pill family) — primes the user that this section is about the strength achievement, not generic stats. `formatKg` helper centralised — three places needed the same logic (peak card, volume stats line, volume sparkline bubble) and inline `toFixed` calls were drifting. Computed `peakSummaries` Map once at the screen level — calling `bestEverByExercise` per section would walk the full strength history N times per render.
-
-**Bugs/fixes:** First pass of `formatKg` had a broken chain (`.replace(/\.0$/, '').toLocaleString` on a string) — caught + fixed before commit. Final form: `Math.round(n * 10) / 10` then branch on `Number.isInteger` for grouping vs. fixed-point.
-
-**Verification:** lint clean · tsc clean. Awaiting on-device test of: (1) lifetime peak card appears above the trajectories on each strength section; (2) volume sparkline appears below the 1RM sparkline (indigo, distinct from 1RM curve); (3) "off peak" annotation appears when latest volume <75% of lifetime peak; (4) all hide cleanly on first-time lifts (<2 sessions); (5) cardio/mobility/sport sections still render unchanged.
-
-**Blockers:** None new. Carried: Sentry wiring (deferred — needs `@sentry/react-native` install + Expo config-plugin wizard run + iOS/Android rebuild). Finding 4 (`post_likes` RLS) ships with social features.
-
-**Next:** On-device verification, then commit + push. Beyond 2b.10: Sunday recap push notification (closes the recap loop, requires `expo-notifications` install — moderate risk), Sentry wiring (observability foundation, requires SDK install — moderate risk), R5 volume-regression insight rule (small additive — surfaces the "off peak" signal in the deterministic rules engine), or social features (now unblocked by 0012 privacy migration — friendships UI, post composer, post feed, but multi-session scope).
 
 ---
 
@@ -211,3 +186,25 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Blockers:** Carried: Sentry wiring (deferred — needs `@sentry/react-native` install + Expo wizard run + iOS/Android rebuild). Migrations 0015 + 0016 awaiting `supabase db push`. With Finding 4 drafted, the audit doc no longer has any unresolved security findings — the remaining tracked items are observability (Sentry) and tooling (test matrix, npm audit in CI).
 
 **Next:** On-device verification of feed + likes after `supabase db push`. Then strong follow-ups: (a) auto-generated workout / milestone posts — when a workout ends with a PR, auto-insert a `kind=workout` post referencing the workout id via `ref_id`; same for milestone hits + Sunday recap. Hooks into existing PR detection from Phase 2b.7. (b) Friend-request + post-like push notifications — would also unblock 2b.5 Sunday recap push. Needs `expo-notifications` native install. (c) Home-tab "Friend activity" section — recent posts from friends as a compact rail above the macro card. (d) Sentry wiring — observability foundation; needs SDK + native rebuild. Any of these continues the Phase 3 social vertical or pivots to platform foundation work.
+
+---
+
+## Checkpoint — 2026-05-07 (Session 21: Phase 2c.3 — Auto-generated workout posts on PR)
+
+**Done:** Phase 2c.3 shipped end-to-end at the code layer (lint + tsc clean). The smallest commit of the social vertical and the most leverage: connects Phase 2b.7's PR detection to Phase 2c.2's posts so friends see your wins automatically when you opt in. Two files + memory.
+
+**`lib/posts.ts` (+):** New `formatPRPostBody(prs: PRRecord[])` helper. Friend-facing copy distinct from `formatPRLine` in pr-tracker.ts — that one targets the in-app celebration Alert and lists each PR type ("new PR", "new 1RM", "new volume PR") for a lifter audience. Friends seeing a feed post just want the headline, so `formatPRPostBody` collapses to ONE line per exercise, picking the most striking PR type by weight > 1rm > volume rank. Single-PR output: "🏆 New PR on Bench Press: 85 kg × 5 (up from 82.5 kg)". Multi-PR output: header + bullet list, top-5 capped with "+ N more" overflow line so a power-newcomer hitting 10+ PRs in one session doesn't break the 500-char `postSchema` cap. First-ever lifts use "First Bench Press: 85 kg × 5" instead of "(up from X)" (no prior baseline).
+
+**`app/workout/session.tsx` (+ celebration Alert update):** Replaced the single "Nice" button on the PR Alert with two buttons. "Just for me" (cancel-style) is the existing dismiss path — keeps the quick-tap behaviour from before. "Share with friends" (default-style) builds the post body via `formatPRPostBody`, calls `useCreatePost.mutateAsync` with `kind='workout'` and `ref_id=workoutId` linking the post back to the session for future "tap post → see workout" navigation, then dismisses. Failure path: a thrown error from the post mutation surfaces an Alert but falls through to `router.dismissAll()` so a network blip doesn't leave the user stuck on the workout screen. New `useCreatePost` hook call alongside the existing `useEndWorkout` + `useAllStrengthSets`.
+
+**Files (2 changed + memory):** lib/posts.ts (+`formatPRPostBody` ~75 lines + import), app/workout/session.tsx (+`formatPRPostBody`/`useCreatePost` imports + hook call + Alert button update + share onPress handler ~40 lines), CLAUDE.md (Phase 2c.3 entry, "What is NOT built yet" auto-gen-posts entry updated to note workout kind shipped), .claude/context-hints.md (lib/posts.ts entry extended with formatPRPostBody), .claude/session-log.md (this checkpoint, live arch map flips Social — posts + feed to mention 2c.3 + Share button, Session 16 archived per auto-maintenance).
+
+**Decisions:** Opt-in per workout from the celebration Alert — silent auto-share felt aggressive (users might not want every PR shared), and a Settings toggle adds friction at the wrong moment. The two-button Alert is one tap on whichever path the user wants and keeps muscle memory: "Just for me" stays the cancel-style position so a quick tap or hardware back doesn't accidentally share. Distinct `formatPRPostBody` from `formatPRLine` — the in-app Alert audience and friend audience want different copy (lifter-detail vs. headline-cheer). One line per exercise + top-5 cap protects the 500-char schema limit on extreme workouts. Failure-path dismissAll — a failed post must not block the workout from ending; the user already finished the actual training, the post is a nice-to-have. `kind='workout'` + `ref_id=workoutId` exercises the posts schema's full intent — `ref_id` was added to the original 0001 schema specifically for this kind of cross-feature linking, dormant for ~10 phases until now.
+
+**Bugs/fixes:** None.
+
+**Verification:** lint clean · tsc clean. Awaiting on-device test: (1) finish a workout with a heavier-than-ever lift; (2) celebration Alert offers Just for me + Share with friends; (3) tap Share → post appears in own feed with WORKOUT kind pill; (4) friend account sees the post in their feed; (5) error path: kill network mid-share, verify Alert + dismiss still happen; (6) tap Just for me → dismiss without posting (existing behaviour preserved); (7) verify ref_id on the inserted row matches the workout id.
+
+**Blockers:** Carried: Sentry wiring (deferred — `@sentry/react-native` install + Expo wizard + native rebuild). Migrations 0015 + 0016 awaiting `supabase db push`. With Finding 4 drafted in 0016, the audit doc has no unresolved security findings — only observability + test-tooling remain.
+
+**Next:** On-device verification of the share path. Then strong candidates: (a) Home-tab "Friend activity" section — recent posts from friends as a compact rail above macros, reuses `useFeedPosts`. ~2 files, polish that completes Phase 3's daily loop. (b) Tap-post-to-open-workout — wire `ref_id` so workout posts navigate to the linked workout details on tap. ~1 file, completes the back-link the schema was designed for. (c) Auto-gen `kind=milestone` posts — when a weight milestone fires from the existing `detectWeightMilestones` engine, offer the same Share-or-not Alert. ~2 files, mirrors 2c.3's pattern. (d) Friend-request + post-like push notifications — needs `expo-notifications` native install (moderate risk). (e) Sentry wiring — needs SDK + native rebuild.

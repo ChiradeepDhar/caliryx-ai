@@ -225,7 +225,10 @@
                                            useCreatePost, useDeletePost, useLikePost
                                            (idempotent — swallows 23505 unique_violation),
                                            useUnlikePost (idempotent — delete-non-existent
-                                           is no-op), formatRelativeTime helper.
+                                           is no-op), formatRelativeTime helper,
+                                           formatPRPostBody (Phase 2c.3 — friend-facing
+                                           PR copy distinct from formatPRLine; collapses
+                                           to one line per exercise + top-5 cap).
 - supabase/migrations/0016_post_likes_privacy.sql — Tightens post_likes SELECT to "iff
                                            caller can read parent post" via EXISTS subquery.
                                            Closes Finding 4 (LOW) from security-audit.md.

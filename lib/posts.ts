@@ -32,6 +32,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import type { PRRecord } from '@/lib/analytics/pr-tracker';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { postSchema, type PostInput } from '@/lib/validation/schemas';
@@ -246,6 +247,82 @@ export function useUnlikePost() {
 }
 
 // ---------- Helpers ---------------------------------------------------------
+
+/**
+ * Format a PR-record array as a friend-facing post body (Phase 2c.3).
+ *
+ * Distinct from `formatPRLine` in pr-tracker.ts — that one targets the
+ * in-app celebration Alert and lists each PR type ("new PR", "new 1RM",
+ * "new volume PR") for a lifter audience that wants to see all three
+ * axes. Friends seeing a feed post just want the headline: "you hit a
+ * new bench press PR." So we collapse to ONE line per exercise, picking
+ * the most striking PR type by weight > 1rm > volume, and lead with the
+ * trophy emoji.
+ *
+ * Examples:
+ *   1 PR  → "🏆 New PR on Bench Press: 85 kg × 5 (up from 82.5 kg)"
+ *   2 PRs → "🏆 2 new PRs!\n• Bench Press: 85 kg × 5 (up from 82.5 kg)\n
+ *           • Squat: 100 kg × 8 (up from 95 kg)"
+ *   First-ever lift  → "🏆 First Bench Press: 85 kg × 5"
+ *
+ * Cap at 500 chars (matches postSchema). For users who somehow break ≥10
+ * PRs in a single session — power-newcomer territory — we truncate to
+ * the top 5 by largest weight and append "+ N more PRs". Defensive: a
+ * post that exceeds the schema cap would throw at parse time.
+ */
+export function formatPRPostBody(prs: PRRecord[]): string {
+  if (prs.length === 0) return '';
+
+  // Collapse to one record per exercise — pick the best PR type by
+  // weight > 1rm > volume so the headline always says "new PR" not "new
+  // volume PR" when a heavier-weight PR also fired in the same session.
+  const TYPE_RANK: Record<PRRecord['type'], number> = {
+    weight: 3,
+    '1rm': 2,
+    volume: 1,
+  };
+  const byExercise = new Map<string, PRRecord>();
+  for (const pr of prs) {
+    const cur = byExercise.get(pr.exerciseId);
+    if (!cur || TYPE_RANK[pr.type] > TYPE_RANK[cur.type]) {
+      byExercise.set(pr.exerciseId, pr);
+    }
+  }
+  // Sort by weight desc so the most striking lift leads when we have
+  // multiple. Ties fall back to alphabetical for stability.
+  const ordered = [...byExercise.values()].sort((a, b) => {
+    if (b.weightKg !== a.weightKg) return b.weightKg - a.weightKg;
+    return a.exerciseName.localeCompare(b.exerciseName);
+  });
+
+  const fmt = (n: number) => {
+    const r = Math.round(n * 100) / 100;
+    return r % 1 === 0 ? `${r}` : `${r}`;
+  };
+
+  const lineFor = (pr: PRRecord): string => {
+    const head = `${pr.exerciseName}: ${fmt(pr.weightKg)} kg × ${pr.reps}`;
+    if (pr.oldValue == null) {
+      return `First ${head}`;
+    }
+    return `${head} (up from ${fmt(pr.oldValue)} kg)`;
+  };
+
+  if (ordered.length === 1) {
+    return `🏆 New PR on ${lineFor(ordered[0])}`;
+  }
+
+  // Multi-PR layout. Top-5 cap to stay under 500 chars on extreme
+  // workouts; append "+N more" if we trimmed.
+  const TOP_N = 5;
+  const shown = ordered.slice(0, TOP_N);
+  const overflow = ordered.length - shown.length;
+  const lines = shown.map((pr) => `• ${lineFor(pr)}`);
+  if (overflow > 0) {
+    lines.push(`• + ${overflow} more PR${overflow === 1 ? '' : 's'}`);
+  }
+  return `🏆 ${ordered.length} new PRs!\n${lines.join('\n')}`;
+}
 
 /**
  * Compact relative-time formatter shared with other social surfaces.

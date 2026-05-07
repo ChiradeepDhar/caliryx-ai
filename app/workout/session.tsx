@@ -50,6 +50,7 @@ import {
   detectNewPRs,
   formatPRLine,
 } from '@/lib/analytics/pr-tracker';
+import { formatPRPostBody, useCreatePost } from '@/lib/posts';
 import {
   EXERCISE_CATEGORY_LABEL,
   type Exercise,
@@ -107,6 +108,10 @@ export default function SessionScreen() {
   // the data here (not inside onEnd) so the comparison runs against the
   // history *as it was before* the End-tap, not the post-invalidation refetch.
   const allStrengthQ = useAllStrengthSets();
+  // Phase 2c.3 — auto-share PRs to the social feed when the user opts in
+  // from the celebration Alert. Mutation is fire-and-forget from onEnd's
+  // perspective: a failed post must not block the workout from ending.
+  const createPost = useCreatePost();
 
   const pending = useWorkoutSessionStore((s) => s.pending);
   const removePending = useWorkoutSessionStore((s) => s.removePending);
@@ -204,10 +209,45 @@ export default function SessionScreen() {
                       : `🏆 ${prs.length} new PRs!`,
                     lines,
                     [
+                      // "Just for me" is the cancel-style path so a quick
+                      // tap (or hardware back on Android) doesn't accidentally
+                      // share. Default-style "Share with friends" is the
+                      // bold action — visible but never the auto-fired one.
                       {
-                        text: 'Nice',
-                        style: 'default',
+                        text: 'Just for me',
+                        style: 'cancel',
                         onPress: () => router.dismissAll(),
+                      },
+                      {
+                        text: 'Share with friends',
+                        style: 'default',
+                        onPress: async () => {
+                          // Build a friend-facing post body distinct from the
+                          // in-app celebration copy. ref_id links the post
+                          // back to the workout for future "tap post → see
+                          // workout" navigation (Phase 4).
+                          const body = formatPRPostBody(prs);
+                          if (!body) {
+                            router.dismissAll();
+                            return;
+                          }
+                          try {
+                            await createPost.mutateAsync({
+                              body,
+                              kind: 'workout',
+                              ref_id: workoutId,
+                            });
+                          } catch (e) {
+                            // Failed post must not block the workout from
+                            // ending. Surface the error but proceed.
+                            Alert.alert(
+                              'Could not share',
+                              (e as Error).message,
+                            );
+                          } finally {
+                            router.dismissAll();
+                          }
+                        },
                       },
                     ],
                     { cancelable: false },
