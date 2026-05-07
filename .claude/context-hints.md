@@ -207,6 +207,29 @@
                                            getExpandedProfileFieldLabel
 - components/complete-profile-banner.tsx — Card on Profile tab; hides at 100% complete
 
+## Feed modal (Phase 2c.2 — posts core)
+- app/feed/_layout.tsx                  — Modal stack (index + compose)
+- app/feed/index.tsx                    — Feed list. Own + accepted-friend posts,
+                                           pull-to-refresh, tap heart to like/unlike,
+                                           long-press own posts → delete. Kind pill
+                                           shown for non-update kinds (workout / meal /
+                                           milestone — auto-generated, Phase 4 territory).
+                                           Empty state coaches Add friends or Compose.
+- app/feed/compose.tsx                  — Single text field (max 500 chars), counter
+                                           shifts amber at 80%, red at 100%. v1 = text-only
+                                           `update` posts; other kinds reserved for
+                                           auto-gen.
+- lib/posts.ts                          — Posts + likes data layer. useFeedPosts (joined
+                                           w/ author profile + computed likeCount /
+                                           hasLiked from a batched post_likes query),
+                                           useCreatePost, useDeletePost, useLikePost
+                                           (idempotent — swallows 23505 unique_violation),
+                                           useUnlikePost (idempotent — delete-non-existent
+                                           is no-op), formatRelativeTime helper.
+- supabase/migrations/0016_post_likes_privacy.sql — Tightens post_likes SELECT to "iff
+                                           caller can read parent post" via EXISTS subquery.
+                                           Closes Finding 4 (LOW) from security-audit.md.
+
 ## Social hub modal (Phase 2c.1 — Phase 3 kickoff)
 - app/social/_layout.tsx                — Modal stack
 - app/social/index.tsx                  — Single screen, three pill tabs (Search / Requests /

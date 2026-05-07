@@ -102,6 +102,14 @@ function AuthGate() {
         name="social"
         options={{ headerShown: false, presentation: 'modal' }}
       />
+      {/* Feed modal (Profile tab → Friends → Feed CTA, or social hub
+          shortcut). Two screens: index (feed list) + compose (post
+          composer). Phase 2c.2 — posts core. Migration 0016 tightens
+          post_likes RLS so likes inherit the parent post's visibility. */}
+      <Stack.Screen
+        name="feed"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }

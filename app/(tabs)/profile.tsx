@@ -125,6 +125,21 @@ export default function ProfileScreen() {
           <Text style={styles.prefsChevron}>›</Text>
         </Pressable>
 
+        {/* Feed entry — Phase 2c.2 (posts core). Opens the feed modal
+            with own + accepted-friend posts. Compose lives one push deeper. */}
+        <Pressable
+          style={styles.prefsRow}
+          onPress={() => router.push('/feed')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.prefsEmoji}>📰</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.prefsLabel}>Feed</Text>
+            <Text style={styles.prefsSub}>Posts from you and your friends</Text>
+          </View>
+          <Text style={styles.prefsChevron}>›</Text>
+        </Pressable>
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Goals</Text>
           <Row

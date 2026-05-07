@@ -19,7 +19,7 @@ _Snapshot: 2026-04-24. Audited by agent under "production-grade security pass."_
 | 1 | **HIGH** | profiles RLS | `profiles are readable using (true)` — every authenticated user can read every other user's full profile row (DOB, height, weight goal, diet preference, all 8 Q&A answers, motivation, biggest_challenge). **DRAFTED in `0012_profiles_privacy.sql` (Phase 2b.9). Awaits `supabase db push` to apply.** |
 | 2 | MEDIUM | Storage posture | No migration codifies the `progress-photos` bucket policies. They live in the Supabase dashboard, making them vulnerable to accidental UI clicks and invisible in code review. **DRAFTED in `0014_storage_policies.sql` (Phase 2b.9). Awaits `supabase db push` to apply.** |
 | 3 | MEDIUM | foods RLS | `source <> 'custom'` branch of `foods readable` means every barcode a user scans becomes world-readable (deduplicates across users but also makes scan history partially observable). Acceptable trade-off, but worth documenting. |
-| 4 | LOW | post_likes RLS | `post_likes read using (true)` — anyone can see who liked which posts even if they can't read the post itself. Information leak once social features ship. |
+| 4 | LOW | post_likes RLS | `post_likes read using (true)` — anyone can see who liked which posts even if they can't read the post itself. Information leak once social features ship. **DRAFTED in `0016_post_likes_privacy.sql` (Phase 2c.2). Awaits `supabase db push` to apply.** |
 | 5 | LOW | auth hardening | OTP resend rate-limit is Supabase-managed (60s); no client-side debounce beyond the 60s button cooldown. A malicious client could hammer /resend once the cooldown expires. |
 | 6 | INFO | SECURITY DEFINER | `delete_current_user` sets `search_path = public, auth` — correct. EXECUTE revoked from PUBLIC, granted only to `authenticated`. Clean. |
 
@@ -267,8 +267,8 @@ No action.
   Phase 2b.9 — awaits `supabase db push` to apply.
 - [x] **MEDIUM** Finding 2: drafted as `0014_storage_policies.sql` in
   Phase 2b.9 — awaits `supabase db push` to apply.
-- [ ] **MEDIUM** Finding 4: apply tightened post_likes policy with social
-  features.
+- [x] **LOW** Finding 4: drafted as `0016_post_likes_privacy.sql` in
+  Phase 2c.2 alongside the posts UI — awaits `supabase db push` to apply.
 - [ ] Wire Sentry (or equivalent) into `ErrorBoundary.onCaptureError` —
   needs `@sentry/react-native` install + Expo config-plugin wizard run.
   Deferred until the user is ready to rebuild iOS / Android.

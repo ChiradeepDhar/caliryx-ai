@@ -438,6 +438,30 @@ export const workoutTemplateExerciseSchema = z
 
 export type WorkoutTemplateExerciseInput = z.infer<typeof workoutTemplateExerciseSchema>;
 
+// ---------- Post (Phase 2c.2) ---------------------------------------------
+
+/**
+ * Post composer validation. v1 ships text-only `update` posts —
+ * `workout` / `meal` / `milestone` kinds are reserved for auto-generated
+ * posts triggered by key events (PR landed, weekly recap, milestone hit)
+ * which is Phase 4 territory. Body cap at 500 chars matches the
+ * X-style brevity that keeps a feed scannable; longer-form journaling
+ * has its own surface.
+ */
+export const postSchema = z
+  .object({
+    body: z
+      .string()
+      .trim()
+      .min(1, 'Write something first.')
+      .max(500, 'Post must be under 500 characters.'),
+    kind: z.enum(['update', 'workout', 'meal', 'milestone']).default('update'),
+    ref_id: z.string().uuid().nullable().optional(),
+  })
+  .strict();
+
+export type PostInput = z.infer<typeof postSchema>;
+
 // ---------- Helper: user-friendly error formatting -----------------------
 
 /**
