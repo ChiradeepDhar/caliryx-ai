@@ -1,9 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { QuestionOption } from '@/components/question-screen';
 import { useAuth } from '@/lib/auth';
+import {
+  FASTING_MODE_DESCRIPTION,
+  FASTING_MODE_LABEL,
+} from '@/lib/fitness/fasting';
 import { supabase } from '@/lib/supabase';
 import { profileUpdateSchema } from '@/lib/validation/schemas';
-import type { Database } from '@/types/database';
+import type {
+  BiggestChallenge,
+  CookingTime,
+  CuisinePreference,
+  Database,
+  DietPreference,
+  EatOutFrequency,
+  FastingMode,
+  MealsPerDay,
+  Motivation,
+  SleepHours,
+  StressLevel,
+  WorkoutFrequency,
+} from '@/types/database';
 
 export type Profile = Database['public']['Tables']['profiles']['Row'];
 export type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
@@ -17,11 +35,12 @@ export function useProfile() {
     queryKey: profileKey(user?.id),
     enabled: !!user?.id,
     queryFn: async () => {
-      if (!user) return null;
+      // `enabled` above guarantees `user` is set before queryFn runs;
+      // the non-null assertion is the contract React Query already enforces.
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', user.id)
+        .eq('id', user!.id)
         .maybeSingle();
       if (error) throw error;
       return data;
@@ -98,19 +117,24 @@ export function useDeleteAccount() {
       // Best-effort: failures here are logged but do not block the account
       // deletion. Worst case, a handful of orphaned photos survive in the
       // bucket — not ideal, but far better than leaving an undeletable
-      // account. `list` defaults to 100 entries; we explicitly page through
-      // in case the user has uploaded more.
+      // account.
+      //
+      // Pagination subtlety: we DO NOT increment offset between pages.
+      // Every `bucket.remove(paths)` shrinks the underlying collection, so
+      // the "next page" is again the start of a smaller list. Incrementing
+      // offset would skip past surviving files in any folder with > limit
+      // photos — the loop would silently leave half the photos orphaned
+      // for users at scale. Instead we keep reading from offset 0 and stop
+      // when `list` returns either zero rows (drained) or fewer than the
+      // limit (last page).
       try {
         const folder = user.id;
         const bucket = supabase.storage.from('progress-photos');
-        // Page through until list() returns fewer than the limit.
         const limit = 1000;
-        let offset = 0;
         // eslint-disable-next-line no-constant-condition
         while (true) {
           const { data: files, error: listErr } = await bucket.list(folder, {
             limit,
-            offset,
           });
           if (listErr) throw listErr;
           if (!files || files.length === 0) break;
@@ -118,7 +142,6 @@ export function useDeleteAccount() {
           const { error: removeErr } = await bucket.remove(paths);
           if (removeErr) throw removeErr;
           if (files.length < limit) break;
-          offset += files.length;
         }
       } catch (e) {
         // Non-fatal. Don't throw — proceed with auth-row deletion.
@@ -157,25 +180,6 @@ export function isOnboarded(profile: Profile | null | undefined): boolean {
 // emoji + label + description — so the experience is identical to the
 // onboarding card-pickers a new user sees.
 // ---------------------------------------------------------------------------
-
-import type { QuestionOption } from '@/components/question-screen';
-import type {
-  BiggestChallenge,
-  CookingTime,
-  CuisinePreference,
-  DietPreference,
-  EatOutFrequency,
-  FastingMode,
-  MealsPerDay,
-  Motivation,
-  SleepHours,
-  StressLevel,
-  WorkoutFrequency,
-} from '@/types/database';
-import {
-  FASTING_MODE_DESCRIPTION,
-  FASTING_MODE_LABEL,
-} from '@/lib/fitness/fasting';
 
 /** Profile column names that participate in the Q&A backfill flow. */
 export type ExpandedProfileFieldKey =
