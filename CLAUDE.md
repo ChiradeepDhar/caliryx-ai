@@ -144,7 +144,7 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 - `lib/analytics/streaks.ts` — loggingStreak (yesterday-grace), bestStreak, streakAtRisk, milestones.
 - `lib/analytics/nutrition-trends.ts` — dailyTotalsWithinWindow, weeklyCalorieAverage/Balance, adherencePct, macroAdherence, weeklySummary.
 - `lib/analytics/progress-trends.ts` — weightTrend (14-day OLS), paceEstimate, detectWeightMilestones.
-- `lib/analytics/insights.ts` — deterministic R1–R4 rules engine (maintenance miscalibration, workout cadence, protein consistency, lift plateau).
+- `lib/analytics/insights.ts` — deterministic R1–R5 rules engine (maintenance miscalibration, workout cadence, protein consistency, lift plateau, volume regression).
 - `lib/analytics/weekly-recap.ts` — Mon-Sun aggregator, currentWeekWindow, buildWeeklyRecap (Phase 2b.7 added `prsThisWeek` field).
 - `lib/analytics/pr-tracker.ts` — Phase 2b.7 strength PR + volume tracker. epley1RM, setPRTypes, prSetIds, bestEverByExercise, detectNewPRs, formatPRLine, volumeForWorkout/Exercise, weeklyPRCount, liftPlateau, topRecentPRs.
 

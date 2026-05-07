@@ -29,7 +29,15 @@
  *        a plateau, not a new movement they tried once. Suggests a deload
  *        week. Powered by `liftPlateau` in pr-tracker.ts.
  *
- * Adding a fifth rule is a single-file change: write the function, slot
+ *   R5 — Volume regression. A strength lift's trailing 4-session average
+ *        volume has dropped > 25% vs. the 4 sessions before that, AND the
+ *        user has logged at least 8 sessions of the lift overall.
+ *        Surfaces the per-lift "off peak" annotation already shown on
+ *        workout details (Phase 2b.10) up to the Progress tab so users
+ *        notice the slip without drilling into a specific section.
+ *        Powered by `volumeRegression` in pr-tracker.ts.
+ *
+ * Adding a sixth rule is a single-file change: write the function, slot
  * it into `runInsightRules`. The component layer doesn't need to know what
  * rules exist — it just renders whatever the runner returns.
  */
@@ -40,7 +48,7 @@ import {
   macroAdherence,
   weeklyCalorieBalance,
 } from '@/lib/analytics/nutrition-trends';
-import { liftPlateau } from '@/lib/analytics/pr-tracker';
+import { liftPlateau, volumeRegression } from '@/lib/analytics/pr-tracker';
 import { weightTrend } from '@/lib/analytics/progress-trends';
 import type { WorkoutSetWithExercise } from '@/lib/workouts';
 
@@ -278,6 +286,46 @@ export function liftPlateauInsight(args: {
 }
 
 /* ------------------------------------------------------------------------- */
+/* R5 — Volume regression                                                    */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Fires when a frequently-trained strength lift's trailing 4-session
+ * average volume has dropped > 25% vs. the prior 4 sessions. The minimum
+ * 8-session guard keeps this from misfiring on movements the user just
+ * started — early-adoption variance ("I'll do triples today") looks like
+ * a regression but isn't.
+ *
+ * One insight at most: most-regressed lift wins. Listing every regressed
+ * exercise would crowd the rail; surfacing the worst offender is the
+ * actionable signal.
+ *
+ * Tone: neutral. The drop might be a planned deload, not a problem — copy
+ * acknowledges both possibilities and asks the user to reflect rather
+ * than scold. Pairs nicely with R4: R4 catches plateaus (no new PR), R5
+ * catches volume slips. Together they cover both axes of strength
+ * regression without overlapping (a lift can plateau while volume holds,
+ * and volume can drop while 1RM is fresh).
+ */
+export function volumeRegressionInsight(args: {
+  strengthSets: WorkoutSetWithExercise[] | null | undefined;
+  now?: Date;
+}): Insight | null {
+  const sets = args.strengthSets;
+  if (!sets || sets.length === 0) return null;
+  const result = volumeRegression(sets);
+  if (!result) return null;
+
+  const dropPct = Math.round(result.dropPct * 100);
+  return {
+    id: `volume_regression_${result.exerciseName.toLowerCase().replace(/\s+/g, '_')}`,
+    tone: 'neutral',
+    title: `${result.exerciseName} volume down ~${dropPct}%`,
+    body: `Your last 4 ${result.exerciseName} sessions averaged ${result.recentAvgKg} kg of volume vs. ~${result.priorAvgKg} kg the four before. If this is a planned deload, ignore. If not, fatigue or rep quality might be the bottleneck — check sleep + recovery before pushing harder.`,
+  };
+}
+
+/* ------------------------------------------------------------------------- */
 /* Runner                                                                    */
 /* ------------------------------------------------------------------------- */
 
@@ -314,6 +362,10 @@ export function runInsightRules(args: {
       now: args.now,
     }),
     liftPlateauInsight({
+      strengthSets: args.strengthSets,
+      now: args.now,
+    }),
+    volumeRegressionInsight({
       strengthSets: args.strengthSets,
       now: args.now,
     }),

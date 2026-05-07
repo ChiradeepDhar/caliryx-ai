@@ -478,6 +478,105 @@ export function liftPlateau(
 }
 
 /* ------------------------------------------------------------------------- */
+/* Volume regression (R5 input — Phase 2b.11)                                */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The most-regressed strength lift: an exercise whose recent 4-session
+ * average volume has dropped > the threshold (default 25%) vs. the 4
+ * sessions immediately before. Returns null when no lift qualifies.
+ *
+ * Used by the deterministic insights engine (R5) to surface a "overreach
+ * vs. planned deload?" prompt — wordy enough to acknowledge that the user
+ * may have intended the drop, neutral enough not to scold a one-off easy
+ * day. The visual cue already exists at the per-lift level (Phase 2b.10
+ * "off peak" annotation on workout details); this rule pulls the same
+ * signal up to the Progress tab so the user sees it without drilling in.
+ *
+ * Why "trailing 4 vs. prior 4" not "trailing 21d vs. prior 21d":
+ *   Lift cadence varies wildly between users (1×/week vs. 4×/week). Time-
+ *   boxed comparisons would over-fire on infrequent lifters and under-
+ *   fire on frequent ones. Session-count windows are scale-invariant.
+ *
+ * Why min 8 sessions: lifts the user just started have wild early-
+ * adoption variance — three good benchmark sessions then a fourth that
+ * was "I'll just do triples today" looks like a 30% drop but isn't a
+ * regression in any meaningful sense. 8 sessions ≈ 2 months of weekly
+ * frequency and gives a stable baseline.
+ *
+ * Tie-break: when multiple lifts regress, return the one with the LARGEST
+ * relative drop. The user is more interested in "what's slipping fastest"
+ * than "what slipped longest ago".
+ */
+export function volumeRegression(
+  sets: WorkoutSetWithExercise[],
+  options: {
+    minSessions?: number;
+    /** Drop threshold (0–1). 0.25 means "trailing 4 avg < 75% of prior 4". */
+    dropThreshold?: number;
+  } = {},
+): {
+  exerciseName: string;
+  recentAvgKg: number;
+  priorAvgKg: number;
+  /** Fractional drop, e.g. 0.32 means "down 32%". */
+  dropPct: number;
+} | null {
+  const minSessions = options.minSessions ?? 8;
+  const threshold = options.dropThreshold ?? 0.25;
+
+  // Group strength sets per exercise, then build per-workout volume
+  // trajectories. We reuse the existing chronological + per-workout
+  // aggregation rather than duplicating the walk.
+  const byExercise = new Map<string, { name: string; setIds: WorkoutSetWithExercise[] }>();
+  for (const s of strengthSetsChrono(sets)) {
+    let group = byExercise.get(s.exercise_id);
+    if (!group) {
+      group = { name: s.exercise.name, setIds: [] };
+      byExercise.set(s.exercise_id, group);
+    }
+    group.setIds.push(s);
+  }
+
+  let worst: {
+    exerciseName: string;
+    recentAvgKg: number;
+    priorAvgKg: number;
+    dropPct: number;
+  } | null = null;
+
+  for (const [exerciseId, group] of byExercise) {
+    const trajectory = volumeHistoryPerWorkout(group.setIds, exerciseId);
+    if (trajectory.length < minSessions) continue;
+
+    // Trailing 4 sessions vs. the 4 sessions immediately before.
+    const lastFour = trajectory.slice(-4);
+    const priorFour = trajectory.slice(-8, -4);
+    if (lastFour.length < 4 || priorFour.length < 4) continue;
+
+    const recentAvg =
+      lastFour.reduce((sum, p) => sum + p.totalVolumeKg, 0) / lastFour.length;
+    const priorAvg =
+      priorFour.reduce((sum, p) => sum + p.totalVolumeKg, 0) / priorFour.length;
+    if (priorAvg <= 0) continue; // defensive: avoid /0 if all four prior were 0
+
+    const drop = 1 - recentAvg / priorAvg;
+    if (drop < threshold) continue;
+
+    if (!worst || drop > worst.dropPct) {
+      worst = {
+        exerciseName: group.name,
+        recentAvgKg: Math.round(recentAvg * 10) / 10,
+        priorAvgKg: Math.round(priorAvg * 10) / 10,
+        dropPct: drop,
+      };
+    }
+  }
+
+  return worst;
+}
+
+/* ------------------------------------------------------------------------- */
 /* Per-exercise trajectory (Phase 2b.8 sparkline)                            */
 /* ------------------------------------------------------------------------- */
 

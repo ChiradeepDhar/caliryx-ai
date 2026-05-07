@@ -27,7 +27,7 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Live energy balance    | ✅ shipped (Phase 2b.5) | components/energy-balance-card.tsx, lib/fitness/calorie-burn.ts, lib/workouts.ts (useTodayBurn) |
 | Smart-shelf nutrition  | ✅ shipped (Phase 2b.5) | components/quick-log-shelf.tsx, lib/foods.ts (useRecentLogShortcuts) |
 | Smart-shelf workouts   | ✅ shipped (Phase 2b.5) | app/(tabs)/workouts.tsx (RepeatLastBanner), lib/workouts.ts (useLastWorkoutExercises) |
-| AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1–R4: R4 plateau added 2b.7), app/(tabs)/progress.tsx |
+| AI insight cards       | ✅ shipped (Phase 2b.5) | lib/analytics/insights.ts (R1–R5: R4 plateau in 2b.7, R5 volume regression in 2b.11), app/(tabs)/progress.tsx |
 | Personal Records (PRs) | ✅ shipped (Phase 2b.7) | lib/analytics/pr-tracker.ts, lib/workouts.ts (useAllStrengthSets), app/workout/{session,details}.tsx, app/(tabs)/progress.tsx (Personal records section), components/weekly-recap-card.tsx (PR statline + footer copy) |
 | Per-lift sparkline     | ✅ shipped (Phase 2b.8 + 2b.10) | components/sparkline.tsx, lib/analytics/pr-tracker.ts (liftHistoryPerWorkout + volumeHistoryPerWorkout), app/workout/details.tsx (lifetime-peak card + dual 1RM/volume sparklines under each strength section), app/(tabs)/progress.tsx (tappable PRRow) |
 | Profiles privacy RLS   | ✅ drafted (Phase 2b.9) | supabase/migrations/0012_profiles_privacy.sql — awaits `supabase db push` |
@@ -72,36 +72,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-05-03 (Session 12: Phase 2b.6 Feature B — Workout templates)
-
-**Done:** Feature B shipped end-to-end at the code layer (lint + tsc clean). Saved workout plans as a first-class entity, alongside the previously-shipped Repeat-last smart shelf. Templates rail on the Workouts tab between active banner and Repeat-last; tap a card → new workout pre-populated with the template's exercises → live session screen. Long-press → Alert with Edit / Delete. Trailing dashed-border "+" CTA always visible (doubles as empty-state affordance). New modal stack `app/template/` hosts a single create-or-edit screen reached via `?id=` param.
-
-**New migration — `0013_workout_templates.sql`:** Two tables. `workout_templates` (id uuid PK, user_id uuid FK auth.users on delete cascade, name text, notes text, position smallint default 0, created_at, updated_at). `workout_template_exercises` (id uuid PK, template_id uuid FK templates on delete cascade, exercise_id uuid FK exercises on delete restrict, position smallint, target_sets/reps/weight_kg nullable, notes, created_at, unique (template_id, position)). RLS: own-row policy on parent (`user_id = auth.uid()`), EXISTS-via-parent on children (mirrors workout_sets). Indexes: `(user_id, position)` on parent, `(template_id, position)` on children. `updated_at` trigger via existing `public.touch_updated_at()`. Idempotent. Migration 0012 reserved for the upcoming privacy migration; templates have no functional dependency on privacy.
-
-**New file — `lib/templates.ts` (~430 lines, mirrors `lib/workouts.ts` shape):** Types `WorkoutTemplate`, `WorkoutTemplateExerciseWithExercise`, `WorkoutTemplateDetail`, `WorkoutTemplateSummary`. `templateKeys.{all, list(userId), detail(userId, id)}`. `useTemplates()` returns summary[] with `exercise_count` + `first_exercise_names` from a single joined query (no N+1). `useTemplate(id)` returns `{template, exercises}`. CRUD: `useCreateTemplate`, `useUpdateTemplate`, `useDeleteTemplate` (cascades children via FK), `useAddTemplateExercise`, `useUpdateTemplateExercise`, `useDeleteTemplateExercise`. `useStartFromTemplate(id)` calls `useStartWorkout` with template's name, resets the workout-session pending store, `addPending`s each exercise, returns `{workoutId}` for the caller to navigate to.
-
-**New file — `lib/stores/template-draft.ts` (~50 lines):** Zustand store with same shape as `workout-session.ts` but a separate instance. State: `pending: Exercise[]`. Actions: `addPending`, `removePending`, `reset`. Independent so editing a template mid-session can't pollute the active workout's pending list.
-
-**New files — `app/template/_layout.tsx` + `app/template/edit.tsx`:** Modal stack (slide_from_right), single screen. Edit screen reads `?id=`; if present `useTemplate` prefills the form, else blank. `useFocusEffect` drains `useTemplateDraftStore.pending` on focus and appends new picks as cards. Each card has name, optional `target_sets/reps/weight_kg` numeric inputs (iOS Done bar via shared `KeyboardDoneBar`), remove button. "+ Add exercise" pushes `/workout/exercise-picker?target=template`. Save: validates each exercise via `workoutTemplateExerciseSchema`, formats errors via `formatZodError`; create-mode = `useCreateTemplate` then loop `useAddTemplateExercise`; edit-mode = `useUpdateTemplate` + delete-then-reinsert children (small lists, RLS-safe, avoids unique conflict on `(template_id, position)`). Delete (footer, edit-only) = `Alert.alert` confirm → `useDeleteTemplate` → pop modal.
-
-**New file — `components/templates-rail.tsx` (~225 lines):** Horizontal scroll rail. Each card shows template name, "N exercises" subline, first 2 exercise names truncated (mirrors `quick-log-shelf` layout idiom). Tap → haptic + per-card `busyId` spinner → `useStartFromTemplate` → `router.push('/workout/session', {id: workoutId})`. Long-press → haptic + `Alert.alert` with Edit/Delete actions. Trailing dashed-border "+ Create template" CTA always visible — doubles as empty-state (no orphan header). Loading state returns null (avoid layout flicker on the small rail).
-
-**Modified files (8):** `types/database.ts` (+`WorkoutTemplateRow` + `WorkoutTemplateExerciseRow` + Insert/Update types + Database shape entries), `lib/validation/schemas.ts` (+`workoutTemplateSchema` 1-60 chars / 200 notes + `workoutTemplateExerciseSchema` sets 1-20 / reps 1-100 / weight 0-500 all optional), `app/workout/exercise-picker.tsx` (+`?target=` param dispatches addPending to workout-session OR template-draft store), `app/(tabs)/workouts.tsx` (+`<TemplatesRail/>` between active banner and RepeatLastBanner; hidden during active workouts since "start new" doesn't compose with "resume current"), `app/_layout.tsx` (+`<Stack.Screen name="template">` modal route), CLAUDE.md (Tables list + Migrations applied + What is partially built + Phase 2b.6 Feature B entry under What is fully built), .claude/context-hints.md (new "Workout templates (Phase 2b.6 — feature B)" section + Navigation row + Database row), .claude/session-log.md (live arch map flipped ✅, Session 12 appended, Session 7 archived per auto-maintenance).
-
-**Files (15):** 6 new (migration 0013, lib/templates.ts, lib/stores/template-draft.ts, app/template/_layout.tsx, app/template/edit.tsx, components/templates-rail.tsx) + 8 modified (above) + the routine memory triumvirate.
-
-**Decisions:** Independent draft stores for active session vs template editor — single picker reused via `?target=` param. Edit-mode save = delete-then-reinsert children (vs diffing) — simpler under RLS, templates are small (≤10 children). Empty rail state = the trailing "+" CTA itself (no orphan headers). Hide rail during active workouts — "start new" vs "resume current" don't compose. Migration numbering 0013 (0012 reserved for privacy). Targets display only — actual sets stay empty when starting from a template, same principle as Repeat-last (pre-filling actuals would corrupt analytics).
-
-**Bugs/fixes:** Two `import/no-duplicates` warnings on `app/template/edit.tsx` (`useFocusEffect, useLocalSearchParams` and `router` imported on consecutive lines). Fixed by consolidating into a single `import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';` line. Lint clean after fix.
-
-**Verification:** lint clean · tsc clean. Awaiting on-device test (start from template, edit/delete via long-press, validation, empty-state, active-workout independence). Migration 0013 awaiting `supabase db push` to apply.
-
-**Blockers:** None new. Carried: apply migrations 0010 + 0011 + 0013 via `supabase db push`, renumber/author privacy migration → 0012, wire Sentry into ErrorBoundary.
-
-**Next:** On-device test of templates feature (per the verification checklist in the plan), then commit + push to GitHub.
 
 ---
 
@@ -219,3 +189,31 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Blockers:** None new. Carried: Sentry wiring (deferred — needs `@sentry/react-native` install + Expo config-plugin wizard run + iOS/Android rebuild). Finding 4 (`post_likes` RLS) ships with social features.
 
 **Next:** On-device verification, then commit + push. Beyond 2b.10: Sunday recap push notification (closes the recap loop, requires `expo-notifications` install — moderate risk), Sentry wiring (observability foundation, requires SDK install — moderate risk), R5 volume-regression insight rule (small additive — surfaces the "off peak" signal in the deterministic rules engine), or social features (now unblocked by 0012 privacy migration — friendships UI, post composer, post feed, but multi-session scope).
+
+---
+
+## Checkpoint — 2026-05-07 (Session 17: profile.ts hygiene fix + Phase 2b.11 — R5 volume-regression insight)
+
+**Done:** Two pieces this session — a tactical hygiene pass on `lib/profile.ts` after a real bug was found in audit, and Phase 2b.11 closing the volume-tracking loop with an insight rule. Both shipped in separate commits with lint + tsc clean.
+
+**`lib/profile.ts` hygiene fix (commit `7943a11`):** Audit found three issues. (1) Real bug — `useDeleteAccount` storage cleanup pagination was incrementing `offset` between pages, but every `bucket.remove(paths)` shrinks the underlying collection. After deleting 1000 photos, the next `list(offset=1000)` read from a now-500-row collection and returned zero, leaving 500 photos silently orphaned for any user with >1000 progress photos. Fix: keep reading from offset 0; loop terminates when list returns 0 rows or fewer than limit. (2) Style — Q&A registry section dumped a fresh batch of imports ~160 lines into the file after several function declarations. Consolidated to top of file (alphabetised the @/types/database type list). (3) Micro — dead `if (!user) return null` guard in `useProfile.queryFn`; `enabled: !!user?.id` already gates execution. Replaced with non-null assertion + comment. Codebase sweep confirmed no other files had similar issues: only one storage `.list()` call in the entire app (the one fixed), zero mid-file imports anywhere, zero TODO / FIXME / HACK comments, zero `console.log` debug detritus, all `as unknown as` casts are documented Supabase joined-query narrowing.
+
+**Recovery from VS Code save conflict:** During the audit, the user's VS Code buffer got into a broken state (mismatched quotes, missing imports, "thess" typo from an auto-import action). The "Failed to save: file content is newer" dialog flagged the conflict. We restored profile.ts via `git restore`, then applied the three fixes cleanly via Edit. User then refreshed VS Code (Restart TS Server) and the stale "5 problems" badge cleared.
+
+**Phase 2b.11 — R5 volume-regression insight:** Closes the volume-tracking loop. Phase 2b.10 added the visual "off peak" annotation on workout details when the latest session is <75% of lifetime peak; R5 surfaces the same signal in the deterministic insights rail on Progress so users see it without drilling into a specific lift.
+
+**`lib/analytics/pr-tracker.ts` (+):** New `volumeRegression(sets, options?)` helper. Detects strength lifts where the trailing 4-session average volume has dropped > the threshold (default 25%) vs. the 4 sessions immediately before. Minimum 8 sessions logged so we don't false-fire on movements with early-adoption variance. Tie-break: returns the lift with the LARGEST relative drop (the user is more interested in "what's slipping fastest" than "what slipped longest ago"). Reuses `volumeHistoryPerWorkout` internally for the per-workout aggregation walk — no duplicated logic.
+
+**`lib/analytics/insights.ts` (+R5 rule):** New `volumeRegressionInsight({strengthSets, now})` rule following the same pattern as R4 `liftPlateauInsight`. Tone neutral; copy acknowledges both "planned deload" and "fatigue / overreach" possibilities to avoid scolding a user who intentionally pulled volume. Pairs with R4 to cover both axes of strength regression: R4 catches plateaus (no new 1RM), R5 catches volume slips (sustained workload drop). The two are independent — a lift can plateau while volume holds, and volume can drop while 1RM is fresh. Wired into `runInsightRules` candidates list as the 5th entry.
+
+**Files (3 changed + memory):** lib/analytics/pr-tracker.ts (+`volumeRegression` ~80 lines), lib/analytics/insights.ts (+R5 rule + import + runner slot + header doc R5 entry, ~50 lines), .claude/context-hints.md (insights entry mentions R5; pr-tracker entry mentions `volumeRegression`), CLAUDE.md (R1–R5 in analytics list), .claude/session-log.md (this checkpoint, live arch map updated to mention R5, Session 12 archived per auto-maintenance).
+
+**Decisions:** Session-count windows ("trailing 4 vs. prior 4") not time-boxed ("trailing 21d vs. prior 21d") — lift cadence varies wildly between users (1×/week vs. 4×/week); session-count is scale-invariant. Min 8 sessions guard against early-adoption variance. Largest-drop tie-break, not longest-stalled — the freshest signal beats the deepest history when picking which lift to surface. Tone neutral with planned-deload acknowledgement — false-positive cost is "user feels nagged about a deload they chose"; copy needs to validate that path. Reuse `volumeHistoryPerWorkout` rather than duplicating the chronological + per-workout walk — wasteful (2× sort, 2× filter) but keeps the helper trivial and the cost is negligible (linear in ~500 sets max for a heavy user). Leave the R5 rule hidden from the `app/(tabs)/progress.tsx` runner caller — the existing call site already passes `strengthSets: allStrength.data ?? null`, so R5 fires automatically with no wiring change.
+
+**Bugs/fixes:** None in 2b.11 itself; the hygiene pass cleared the only known bug in the codebase.
+
+**Verification:** lint clean · tsc clean (both pieces). Awaiting on-device verification: (1) account deletion correctly purges all progress photos for users with >1000 entries; (2) R5 insight surfaces on Progress when a frequent lift's trailing 4 sessions have dropped >25% vs. the prior 4; (3) R5 hides cleanly when no lift qualifies (most users will not see it most of the time, which is correct — it's a trigger-on-anomaly rule).
+
+**Blockers:** None new. Carried (unchanged): Sentry wiring (deferred — needs `@sentry/react-native` install + Expo config-plugin wizard run + iOS/Android rebuild). Finding 4 (`post_likes` RLS) ships with social features.
+
+**Next:** On-device verification of R5, then pick the next bundle. Strong candidates: Sunday recap push notification (closes recap loop; needs `expo-notifications` native install — moderate risk), Sentry wiring (observability; needs SDK + native rebuild), or social features kickoff (Phase 3 start; privacy migration already unblocks safe queries; multi-session scope but starts with a focused friend-search using the `profiles_public` view).

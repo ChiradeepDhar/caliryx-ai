@@ -155,6 +155,7 @@
                                            runInsightRules + maintenanceMiscalibration (R1),
                                            workoutCadence (R2), proteinConsistency (R3).
                                            R4 (liftPlateau) added in Phase 2b.7.
+                                           R5 (volumeRegression) added in Phase 2b.11.
                                            Pure functions; sorted by tone priority.
 - lib/analytics/pr-tracker.ts           — Phase 2b.7 strength PR + volume tracker.
                                            epley1RM, setPRTypes, prSetIds (badge predicate),
@@ -165,7 +166,9 @@
                                            liftHistoryPerWorkout (Phase 2b.8 — one est.
                                            1RM data point per workout for sparklines),
                                            volumeHistoryPerWorkout (Phase 2b.10 — total
-                                           volume per workout; sum, not max).
+                                           volume per workout; sum, not max),
+                                           volumeRegression (Phase 2b.11 — most-regressed
+                                           lift by trailing 4-vs-prior-4 average drop).
                                            Strength-only; cardio/mobility/sport return empty.
 - lib/analytics/weekly-recap.ts         — Phase 2b.5 Pillar 3: currentWeekWindow,
                                            previousWeekWindow, formatWeekLabel,
