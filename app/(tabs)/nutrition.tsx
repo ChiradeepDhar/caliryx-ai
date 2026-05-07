@@ -34,6 +34,7 @@ import {
   macrosForLog,
   totalsByMeal,
   totalsForDay,
+  type MacroTotals,
 } from '@/lib/nutrition/totals';
 import { useProfile } from '@/lib/profile';
 
@@ -179,7 +180,7 @@ export default function NutritionScreen() {
               key={meal}
               meal={meal}
               logs={grouped[meal]}
-              calories={byMeal[meal].calories}
+              totals={byMeal[meal]}
               onAdd={() => openAdd(meal)}
             />
           ))
@@ -272,20 +273,78 @@ function WeeklySnapshot({
 function MealSection({
   meal,
   logs,
-  calories,
+  totals,
   onAdd,
 }: {
   meal: MealType;
   logs: FoodLogWithFood[];
-  calories: number;
+  /** Pre-computed macro totals for this meal (Phase 2b.12). */
+  totals: MacroTotals;
   onAdd: () => void;
 }) {
+  // Kcal-weighted macro split for the stacked bar. Atwater factors:
+  // protein 4 / carbs 4 / fat 9 kcal/g. We weight by KCAL contribution
+  // (not raw grams) so the bar visually matches what the user perceives
+  // as "this meal is mostly fat" — a meal that's 30g protein + 30g fat
+  // looks balanced by gram count but is 270 kcal fat vs 120 kcal
+  // protein, which the bar correctly reflects.
+  const proteinKcal = totals.proteinG * 4;
+  const carbsKcal = totals.carbsG * 4;
+  const fatKcal = totals.fatG * 9;
+  const kcalSum = proteinKcal + carbsKcal + fatKcal;
+  const showBar = kcalSum > 0;
+  const proteinPct = showBar ? (proteinKcal / kcalSum) * 100 : 0;
+  const carbsPct = showBar ? (carbsKcal / kcalSum) * 100 : 0;
+  const fatPct = showBar ? (fatKcal / kcalSum) * 100 : 0;
+
   return (
     <View style={styles.meal}>
       <View style={styles.mealHeader}>
         <Text style={styles.mealTitle}>{MEAL_LABEL[meal]}</Text>
-        <Text style={styles.mealCal}>{calories} kcal</Text>
+        <Text style={styles.mealCal}>{totals.calories} kcal</Text>
       </View>
+
+      {/* Per-meal macro breakdown (Phase 2b.12). Renders only when the
+          meal has at least one logged item so empty meals stay clean.
+          Three-up text line + a 4px stacked bar visualising the
+          kcal-weighted P / C / F split. */}
+      {showBar ? (
+        <View style={styles.mealMacros}>
+          <Text style={styles.mealMacroLine}>
+            <Text style={[styles.mealMacroChip, { color: '#059669' }]}>
+              P {totals.proteinG}g
+            </Text>
+            <Text style={styles.mealMacroSep}>{' · '}</Text>
+            <Text style={[styles.mealMacroChip, { color: '#d97706' }]}>
+              C {totals.carbsG}g
+            </Text>
+            <Text style={styles.mealMacroSep}>{' · '}</Text>
+            <Text style={[styles.mealMacroChip, { color: '#7c3aed' }]}>
+              F {totals.fatG}g
+            </Text>
+          </Text>
+          <View style={styles.mealMacroBar}>
+            <View
+              style={[
+                styles.mealMacroSegment,
+                { width: `${proteinPct}%`, backgroundColor: '#059669' },
+              ]}
+            />
+            <View
+              style={[
+                styles.mealMacroSegment,
+                { width: `${carbsPct}%`, backgroundColor: '#d97706' },
+              ]}
+            />
+            <View
+              style={[
+                styles.mealMacroSegment,
+                { width: `${fatPct}%`, backgroundColor: '#7c3aed' },
+              ]}
+            />
+          </View>
+        </View>
+      ) : null}
 
       {logs.length === 0 ? (
         <Text style={styles.mealEmpty}>Nothing logged yet.</Text>
@@ -417,6 +476,23 @@ const styles = StyleSheet.create({
   },
   mealTitle: { fontSize: 16, fontWeight: '700' },
   mealCal: { fontSize: 13, color: '#6b7280', fontWeight: '600' },
+  // Phase 2b.12 — per-meal macro breakdown.
+  mealMacros: {
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    gap: 6,
+  },
+  mealMacroLine: { fontSize: 12, color: '#6b7280' },
+  mealMacroChip: { fontWeight: '700' },
+  mealMacroSep: { color: '#cbd5e1' },
+  mealMacroBar: {
+    flexDirection: 'row',
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#f3f4f6',
+    overflow: 'hidden',
+  },
+  mealMacroSegment: { height: '100%' },
   mealEmpty: {
     fontSize: 13,
     color: '#9ca3af',

@@ -129,7 +129,7 @@ _Comprehensive list of shipped features. See `.claude/context-hints.md` for exac
 
 **Tabs (5)** — Home / Nutrition / Workouts / Progress / Profile, all wired to real data.
 - **Home** (`app/(tabs)/index.tsx`) — greeting + compact streak + EnergyBalanceCard + WeeklyRecapBanner + macros + recent log.
-- **Nutrition** (`app/(tabs)/nutrition.tsx`) — full StreakBadge + milestone banner + WeeklySnapshot + smart-shelf quick-log + meal totals + meal list.
+- **Nutrition** (`app/(tabs)/nutrition.tsx`) — full StreakBadge + milestone banner + WeeklySnapshot + smart-shelf quick-log + meal totals + meal list. Phase 2b.12 added per-meal P/C/F line + kcal-weighted stacked bar inside each MealSection so users can see which meal carries which macro at a glance.
 - **Workouts** (`app/(tabs)/workouts.tsx`) — history list + amber resume banner + green RepeatLastBanner + Start CTA + long-press delete.
 - **Progress** (`app/(tabs)/progress.tsx`) — stats strip + WeightChart + history + insights section + PaceCard + CalorieContextCard + WeightMilestoneBanner.
 - **Profile** (`app/(tabs)/profile.tsx`) — account info + sign out + delete account (storage purge → RPC).

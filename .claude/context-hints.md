@@ -62,7 +62,10 @@
 - app/template/_layout.tsx              — Workout template editor modal stack
 
 ## Food logging
-- app/(tabs)/nutrition.tsx              — Nutrition tab (streak, quick-log shelf, totals, snapshot, meals)
+- app/(tabs)/nutrition.tsx              — Nutrition tab (streak, quick-log shelf, totals,
+                                           snapshot, meals). Phase 2b.12 added per-meal
+                                           P/C/F line + kcal-weighted stacked bar inside
+                                           MealSection header.
 - app/food/search.tsx                   — Search + recents + meal pills + barcode CTA
 - app/food/log.tsx                      — Log food w/ servings + meal type
 - app/food/custom.tsx                   — Custom food creation form
