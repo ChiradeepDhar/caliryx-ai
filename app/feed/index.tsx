@@ -136,6 +136,12 @@ export default function FeedScreen() {
                       })
                   : undefined
               }
+              onOpenComments={() =>
+                router.push({
+                  pathname: '/feed/comments',
+                  params: { postId: item.post.id },
+                })
+              }
             />
           )}
         />
@@ -154,6 +160,7 @@ function FeedRow({
   onToggleLike,
   onLongPress,
   onPress,
+  onOpenComments,
 }: {
   item: FeedItem;
   isOwn: boolean;
@@ -163,6 +170,8 @@ function FeedRow({
    *  with a ref_id (links to the session details). Heart's nested
    *  Pressable absorbs its own taps so liking still works. */
   onPress?: () => void;
+  /** Phase 2c.5 — open the comments thread for this post. */
+  onOpenComments: () => void;
 }) {
   const name =
     item.author.display_name && item.author.display_name.trim().length > 0
@@ -216,6 +225,21 @@ function FeedRow({
             ]}>
             {item.likeCount}
           </Text>
+        </Pressable>
+
+        {/* Phase 2c.5 — comment count button. Same nested-Pressable
+            pattern as the like button so it absorbs its own taps and
+            doesn't trigger the row's onPress (which navigates to the
+            workout for kind=workout posts). */}
+        <Pressable
+          onPress={onOpenComments}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.likeBtn,
+            pressed && styles.likeBtnPressed,
+          ]}>
+          <Text style={styles.likeIcon}>💬</Text>
+          <Text style={styles.likeCount}>{item.commentCount}</Text>
         </Pressable>
       </View>
     </Pressable>

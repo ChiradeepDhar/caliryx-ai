@@ -43,7 +43,8 @@ export type PostKind = PostRow['kind'];
 
 /**
  * One feed row — the post itself + the author's public profile fields +
- * computed like state. The shape every consumer sees.
+ * computed like state + computed comment count. The shape every consumer
+ * sees.
  */
 export type FeedItem = {
   post: Post;
@@ -54,6 +55,9 @@ export type FeedItem = {
   };
   likeCount: number;
   hasLiked: boolean;
+  /** Phase 2c.5 — total comments on this post (visible to caller; RLS
+   *  on post_comments matches the post's visibility). */
+  commentCount: number;
 };
 
 // ---------- Query keys ------------------------------------------------------
@@ -124,6 +128,24 @@ export function useFeedPosts() {
         if (row.user_id === uid) likedByMe.add(row.post_id);
       }
 
+      // Phase 2c.5 — comment count aggregation. Same batched-query
+      // pattern as likes; pulling just (post_id) is enough to count
+      // per-post in a Map. Counts are wire-cheap even for users with
+      // dozens of comments per post.
+      const { data: comments, error: cErr } = await supabase
+        .from('post_comments')
+        .select('post_id')
+        .in('post_id', ids);
+      if (cErr) throw cErr;
+
+      const commentCountByPost = new Map<string, number>();
+      for (const row of comments ?? []) {
+        commentCountByPost.set(
+          row.post_id,
+          (commentCountByPost.get(row.post_id) ?? 0) + 1,
+        );
+      }
+
       return posts.map((p) => ({
         post: {
           id: p.id,
@@ -141,6 +163,7 @@ export function useFeedPosts() {
         },
         likeCount: countByPost.get(p.id) ?? 0,
         hasLiked: likedByMe.has(p.id),
+        commentCount: commentCountByPost.get(p.id) ?? 0,
       }));
     },
   });

@@ -462,6 +462,27 @@ export const postSchema = z
 
 export type PostInput = z.infer<typeof postSchema>;
 
+// ---------- Post comment (Phase 2c.5) -------------------------------------
+
+/**
+ * Comment composer validation. Body cap matches `postSchema` — same
+ * 1-500 char range — so the engagement primitive is consistent with
+ * the broadcast primitive. The DB CHECK constraint in migration 0017
+ * mirrors this; matching at both layers prevents a tampered client
+ * from inserting longer bodies past the schema gate.
+ */
+export const postCommentSchema = z
+  .object({
+    body: z
+      .string()
+      .trim()
+      .min(1, 'Write something first.')
+      .max(500, 'Comment must be under 500 characters.'),
+  })
+  .strict();
+
+export type PostCommentInput = z.infer<typeof postCommentSchema>;
+
 // ---------- Helper: user-friendly error formatting -----------------------
 
 /**

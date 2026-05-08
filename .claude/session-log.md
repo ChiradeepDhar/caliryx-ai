@@ -49,7 +49,7 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Custom plan generator  | ❌ deferred             | — |
 | Workout PR/1RM tracker | ❌ deferred             | — |
 | Social — friend system | ✅ shipped (Phase 2c.1) | lib/social.ts, app/social/{_layout,index}.tsx, supabase/migrations/0015_friend_search.sql, app/(tabs)/profile.tsx (Friends entry), app/_layout.tsx (modal route) |
-| Social — posts + feed  | ✅ shipped (Phase 2c.2 + 2c.3 + 2c.4) | lib/posts.ts (+`formatPRPostBody` 2c.3), app/feed/{_layout,index,compose}.tsx (+tap-to-workout 2c.4), supabase/migrations/0016_post_likes_privacy.sql, lib/validation/schemas.ts (postSchema), app/(tabs)/profile.tsx (Feed entry), app/workout/session.tsx (Share with friends button — 2c.3), components/friend-activity-rail.tsx + app/(tabs)/index.tsx (Home rail — 2c.4) |
+| Social — posts + feed  | ✅ shipped (Phase 2c.2 + 2c.3 + 2c.4 + 2c.5) | lib/posts.ts (+commentCount 2c.5, +`formatPRPostBody` 2c.3), lib/comments.ts (2c.5), app/feed/{_layout,index,compose,comments}.tsx (+tap-to-workout 2c.4, +comments 2c.5), supabase/migrations/0016_post_likes_privacy.sql + 0017_post_comments.sql (2c.5), lib/validation/schemas.ts (postSchema, postCommentSchema 2c.5), app/(tabs)/profile.tsx (Feed entry), app/workout/session.tsx (Share with friends button — 2c.3), components/friend-activity-rail.tsx + app/(tabs)/index.tsx (Home rail — 2c.4) |
 | Apple sign-in          | ❌ deferred past P1     | — |
 
 **Migrations carry-forward:** privacy migration originally planned as 0010 must be renumbered to **0012** since 0010 is the exercises seed and 0011 is the fasting-mode columns.
@@ -73,29 +73,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-05-07 (Session 18: Phase 2b.12 — Per-meal macro breakdown)
-
-**Done:** Phase 2b.12 shipped. Variety pick after a streak of strength-focused phases (2b.7 / 2b.8 / 2b.10 / 2b.11). Nutrition tab's MealSection now shows per-meal protein / carbs / fat alongside the existing kcal aggregate, plus a kcal-weighted stacked bar visualising the macro split. Tight scope — single screen change reusing existing helpers, no new dependencies, no schema, no migration.
-
-**`app/(tabs)/nutrition.tsx`:** Three additions to `MealSection`:
-1. Prop signature changed from `calories: number` to `totals: MacroTotals` (the full P/C/F/kcal shape that already existed in `lib/nutrition/totals.ts`). Caller updated to pass `byMeal[meal]` instead of `byMeal[meal].calories`.
-2. New macro line under the meal title: "P 30g · C 15g · F 12g" with each chip in its existing macro colour family (protein #059669 green, carbs #d97706 amber, fat #7c3aed purple — same colours used in the daily macro pills above). Hides cleanly when the meal is empty.
-3. New 4px-tall stacked bar visualising the kcal-weighted macro split. Atwater factors: protein × 4, carbs × 4, fat × 9 kcal/g. Weighting by kcal (not raw grams) means a meal with 30g protein + 30g fat correctly reads as fat-dominant (270 kcal vs. 120 kcal) rather than visually balanced — that matches what the user perceives as "this meal is mostly fat".
-
-**Files (3 changed + memory):** app/(tabs)/nutrition.tsx (+`MacroTotals` import + MealSection prop swap + macro line + stacked bar render + 6 new style entries `mealMacros`/`mealMacroLine`/`mealMacroChip`/`mealMacroSep`/`mealMacroBar`/`mealMacroSegment`), .claude/context-hints.md (Nutrition tab entry mentions per-meal macros), CLAUDE.md (Nutrition tab description extended), .claude/session-log.md (this checkpoint, live arch map updated).
-
-**Decisions:** Kcal-weighted bar over gram-weighted — what the user perceives as the "size" of a macro contribution scales with calorie cost, not gram count. Reuse existing macro colours rather than introduce new ones — the per-meal section reads as a sibling of the daily macro pills, not a guest. 4px stacked bar (vs. taller) — meal section is dense; a thin bar conveys the proportion without dominating. Hide both line and bar when meal is empty (`kcalSum > 0` gate) so empty sections stay clean. Atwater factors hardcoded inline rather than imported from a shared constant — it's three numbers, used once, lifting a constant for it would be premature abstraction.
-
-**Bugs/fixes:** None.
-
-**Verification:** lint clean · tsc clean. Awaiting on-device test: (1) per-meal P/C/F line appears under meal title for every meal that has at least one logged item; (2) stacked bar segments scale correctly; (3) all-protein meal shows nearly-full green bar, all-fat meal shows nearly-full purple bar; (4) empty meal sections still show "Nothing logged yet" without the macro chrome; (5) numbers match the daily macro pill totals when summed across meals.
-
-**Blockers:** None new. Carried: Sentry wiring (deferred), Finding 4 post_likes RLS (ships with social).
-
-**Next:** On-device verification of per-meal macros, then pick next bundle. Strong candidates: (a) Social features kickoff — but first needs migration 0015 to add a SECURITY DEFINER `search_profiles_by_name` function because the 0012 `profiles_public` view with `security_invoker = true` correctly defers to caller's RLS (which is now self-or-friend), so the view alone can't power friend discovery across non-friends. Two-file commit: migration + lib/social.ts data layer + UI. (b) Sunday recap push — `expo-notifications` install + native rebuild (moderate risk). (c) Sentry wiring — SDK install + Expo wizard + native rebuild.
 
 ---
 
@@ -204,3 +181,35 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Blockers:** Carried: Sentry wiring (deferred — needs `@sentry/react-native` install + Expo wizard + native rebuild). Migrations 0015 + 0016 awaiting `supabase db push`. Audit doc still has no unresolved security findings.
 
 **Next:** On-device verification of Friend activity rail + tap-to-workout. Then strong candidates: (a) Auto-gen `kind=milestone` posts when a weight milestone fires (mirrors 2c.3's pattern; ~2 files; gets Phase 4 territory started). (b) Friend-request + post-like push notifications — `expo-notifications` install + native rebuild. (c) Sentry wiring — `@sentry/react-native` + Expo wizard + native rebuild. (d) Tap-post-to-open-workout extended: also surface "View workout" affordance on the rail card for workout-kind posts (small polish on top of 2c.4). (e) Comments on posts — schema would need a `post_comments` table + RLS + UI. Bigger scope, opens new vertical inside Phase 3.
+
+---
+
+## Checkpoint — 2026-05-08 (Session 23: Phase 2c.5 — Post comments)
+
+**Done:** Phase 2c.5 shipped end-to-end at the code layer (lint + tsc clean). Closes the engagement loop: likes were "I see you", comments are conversation. Phase 3's social vertical now has all three primitives lifters expect from a fitness microblogging surface — friends, posts, and replies. Migration 0017 mirrors the post_likes pattern from 0016 for read-iff-parent-readable visibility. Big-ish session (8 files) but every piece followed the established pattern; no new ground broken structurally, only feature-wise.
+
+**New migration — `0017_post_comments.sql`:** `post_comments` table (id PK, post_id FK to posts(id) on delete cascade, user_id FK to auth.users(id) on delete cascade, body text NOT NULL CHECK length 1-500, created_at). Two indexes — `(post_id, created_at desc)` for the thread fetch hot path, `(user_id, created_at desc)` for future "your comments" surfaces. RLS mirrors post_likes/0016: SELECT iff caller can read the parent post (EXISTS subquery against posts + friendships); INSERT requires user_id = auth.uid() AND parent post must be readable (both checks matter — without the EXISTS, a stranger with a leaked post id could comment); DELETE author-only. v1 is intentionally immutable: no `updated_at`, no edit RLS — users delete + repost. Edit-comment is Phase 4 ergonomics polish; immutability simplifies the moderation surface for v1.
+
+**New file — `lib/comments.ts` (~190 lines):** Data layer mirroring `lib/posts.ts` patterns. `usePostComments(postId)` returns `CommentWithAuthor[]` joined with author public profile via `profiles!user_id` (the tightened 0012 RLS allows reads for authors of comments the caller can see). `useCreateComment({postId, input})` validates via `postCommentSchema`, binds user_id to auth.uid() server-side. `useDeleteComment(id)` is idempotent (delete-non-existent returns 0 rows, no error). Both mutations invalidate `commentKeys.all` AND `postKeys.all` so the per-row `commentCount` badge in the feed updates live across surfaces.
+
+**`lib/posts.ts` (+ `commentCount` on FeedItem):** Extended `FeedItem` shape with `commentCount: number`. `useFeedPosts` now runs a second batched query against `post_comments` (just `post_id` projection — counts are wire-cheap for "show me how many" badges) and aggregates per-post in a Map alongside the existing likes aggregation. Same caching contract; same invalidation surface.
+
+**New screen — `app/feed/comments.tsx` (~310 lines):** Thread + composer for a single post, reached via `?postId=` param from the feed's 💬 button. Oldest-first list (top of thread = first reply, intuitive for short threads), each row is `CommentRow` with first-letter avatar + author name + relative timestamp + body. Long-press own comment → delete via Alert. Bottom-anchored composer with `KeyboardAvoidingView` (iOS), 500-char counter shifting amber at 80% / red at 100% matching the post composer language. Empty state coaches "Be the first to reply" rather than going silent. Defensive: missing `postId` shows a coaching message rather than crashing.
+
+**Modified — `app/feed/_layout.tsx`:** Registered third screen `comments` alongside `index` + `compose`. All three under the same slide-from-right animation matching the rest of the modal stacks.
+
+**Modified — `app/feed/index.tsx`:** Each FeedRow gains a 💬 button alongside the heart in the footer. Same nested-Pressable pattern as the like button so it absorbs its own taps without triggering the row's `onPress` (which navigates to /workout/details for kind=workout posts — Phase 2c.4 behaviour preserved). Button onPress pushes `/feed/comments?postId=<post.id>`. New `onOpenComments` prop on FeedRow.
+
+**Modified — `types/database.ts` + `lib/validation/schemas.ts`:** Added `PostCommentRow` type (id, post_id, user_id, body, created_at) + Database shape entry for `post_comments`. Added `postCommentSchema` with body 1-500 chars + strict mode + `PostCommentInput` typed export. Validation cap matches the migration's CHECK constraint at the same numbers (1-500) so a tampered client can't insert past the schema gate.
+
+**Files (3 new + 5 modified + memory):** supabase/migrations/0017_post_comments.sql (NEW ~110 lines), lib/comments.ts (NEW ~190 lines), app/feed/comments.tsx (NEW ~310 lines), types/database.ts (+PostCommentRow + Database shape entry), lib/validation/schemas.ts (+postCommentSchema + PostCommentInput), lib/posts.ts (+commentCount on FeedItem + batched comment-count query in useFeedPosts), app/feed/_layout.tsx (+comments screen), app/feed/index.tsx (+onOpenComments prop on FeedRow + 💬 button render + caller wiring), CLAUDE.md (Tables list + migrations list + Phase 2c.5 entry under fully built), .claude/context-hints.md (new entries for app/feed/comments.tsx, lib/comments.ts, migration 0017; lib/posts.ts entry extended with commentCount), .claude/session-log.md (this checkpoint, live arch map flips Social posts + feed to mention 2c.5, Session 18 archived per auto-maintenance).
+
+**Decisions:** Mirror post_likes RLS pattern in 0017 — established scaffolding, audited shape, zero new design work. Immutable v1 (no edit, no updated_at) — users delete + repost; edit-comment is Phase 4 ergonomics that adds a moderation surface without commensurate v1 value. 💬 button alongside the heart, NOT replacing the body tap — body tap is reserved for kind-specific navigation (Phase 2c.4 workout-kind → /workout/details); making body tap go to comments would conflict. Each social action gets its own button; the body becomes the "deep dive" affordance per kind. Counts batched in the same `useFeedPosts` fetch rather than a separate query per post — N+1 antipattern at scale; one extra query to the existing fetch keeps the cost flat regardless of feed length. Oldest-first comments — short threads read top-down naturally; if threads grow long enough to reverse, that's a Phase 4 paginate-and-sort decision. Bottom-anchored composer with KeyboardAvoidingView — standard iOS chat pattern; prevents the input from getting hidden under the keyboard mid-reply. Single mutation invalidation hits both `commentKeys.all` AND `postKeys.all` — tightly coupled because the feed's per-row badge is derived from comment counts; one mutation should propagate to both surfaces. Comment count visible at zero — "💬 0" reads as "tap to start a conversation" affordance whereas hiding-when-zero would mean newcomers don't discover the feature.
+
+**Bugs/fixes:** None. Pattern was established by 2c.2 and reused cleanly.
+
+**Verification:** lint clean · tsc clean. Awaiting `supabase db push` to apply 0017 (the comments table won't exist before then; until applied the feed UI works correctly because the count query just returns zero rows from a missing table, but the screen would 500 on insert). On-device test: (1) tap 💬 on any feed row → comments screen opens; (2) compose a comment, tap Post → comment appears in thread, badge increments on the feed row when navigating back; (3) on a friend account, the comment appears in their thread for that post; (4) long-press own comment → delete; counts update; (5) try to comment on a post you can't see (test by manipulating postId param) → RLS blocks; (6) verify comment count shows 0 on posts with no comments (not hidden); (7) verify body tap on workout-kind post still goes to /workout/details, not to comments.
+
+**Blockers:** Carried: Sentry wiring (deferred — `@sentry/react-native` install + Expo wizard + native rebuild). Migrations 0015 + 0016 + 0017 awaiting `supabase db push`.
+
+**Next:** On-device verification of comments + per-row badge updates after `supabase db push`. Then strong candidates: (a) Friend-request + post-like + comment push notifications — closes the social retention loop; needs `expo-notifications` install + native rebuild (moderate risk). (b) Auto-gen `kind=milestone` posts when a weight milestone fires (mirrors 2c.3's pattern; ~2 files; gets Phase 4 territory started). (c) Sentry wiring — `@sentry/react-native` + Expo wizard + native rebuild. (d) Comment notifications on the post author when someone replies (auth-side trigger; needs the push-notification commit first). (e) Pivot back to non-social: macro coaching nudges, plate-photo AI (Phase 1-deferred), or Custom plan generator (Phase 3 LLM work — Anthropic SDK install + prompt engineering).

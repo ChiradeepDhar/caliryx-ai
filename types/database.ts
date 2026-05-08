@@ -252,6 +252,19 @@ export type PostLikeRow = {
   created_at: string;
 };
 
+// ---------- Post comments (migration 0017 — Phase 2c.5) ----------
+// Reply primitive on posts. Visibility inherits from parent post (self
+// or accepted friend); insert binds author to caller; delete by author
+// only. Comments are immutable in v1 (no updated_at, no edit RLS) —
+// edit is Phase 4 ergonomics polish; for now users delete + repost.
+export type PostCommentRow = {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+};
+
 // ---------- Helpers ----------
 
 // Columns that Postgres fills automatically (default or generated) — optional on insert.
@@ -346,6 +359,12 @@ export type Database = {
         Row: PostLikeRow;
         Insert: Insertable<PostLikeRow, 'post_id' | 'user_id'>;
         Update: Partial<PostLikeRow>;
+        Relationships: [];
+      };
+      post_comments: {
+        Row: PostCommentRow;
+        Insert: Insertable<PostCommentRow, 'post_id' | 'user_id' | 'body'>;
+        Update: Partial<PostCommentRow>;
         Relationships: [];
       };
     };

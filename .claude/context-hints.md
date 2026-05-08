@@ -229,7 +229,8 @@
                                            auto-gen.
 - lib/posts.ts                          — Posts + likes data layer. useFeedPosts (joined
                                            w/ author profile + computed likeCount /
-                                           hasLiked from a batched post_likes query),
+                                           hasLiked / commentCount from batched queries
+                                           — likes + comments aggregated per-post),
                                            useCreatePost, useDeletePost, useLikePost
                                            (idempotent — swallows 23505 unique_violation),
                                            useUnlikePost (idempotent — delete-non-existent
@@ -237,9 +238,29 @@
                                            formatPRPostBody (Phase 2c.3 — friend-facing
                                            PR copy distinct from formatPRLine; collapses
                                            to one line per exercise + top-5 cap).
+                                           commentCount field added in Phase 2c.5.
 - supabase/migrations/0016_post_likes_privacy.sql — Tightens post_likes SELECT to "iff
                                            caller can read parent post" via EXISTS subquery.
                                            Closes Finding 4 (LOW) from security-audit.md.
+- app/feed/comments.tsx                 — Phase 2c.5 — comment thread for a single post,
+                                           reached via the 💬 button on each feed row.
+                                           Oldest-first list + bottom-anchored composer w/
+                                           500-char counter (amber/red shifts mirror the
+                                           post composer). Long-press own comment → delete.
+- lib/comments.ts                       — Comment data layer. usePostComments(postId)
+                                           returns CommentWithAuthor[] (joined via the same
+                                           profiles!user_id syntax the feed uses), useCreateComment
+                                           (validated by postCommentSchema), useDeleteComment
+                                           (idempotent — author-only via RLS). Mutations
+                                           invalidate BOTH commentKeys.all AND postKeys.all
+                                           so the per-row commentCount badge in the feed updates.
+- supabase/migrations/0017_post_comments.sql — post_comments table (id PK, post_id FK,
+                                           user_id FK, body 1-500 CHECK, created_at).
+                                           RLS mirrors post_likes: read iff parent post is
+                                           readable; insert binds author + reads; delete
+                                           by author only. Indexes on (post_id, created_at
+                                           desc) for thread fetch and (user_id, created_at
+                                           desc) for "your comments" surfaces.
 
 ## Social hub modal (Phase 2c.1 — Phase 3 kickoff)
 - app/social/_layout.tsx                — Modal stack
