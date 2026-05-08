@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EnergyBalanceCard } from '@/components/energy-balance-card';
+import { FriendActivityRail } from '@/components/friend-activity-rail';
 import { CompactStreakBadge } from '@/components/streak-badge';
 import { WeeklyRecapBanner } from '@/components/weekly-recap-card';
 import { buildWeeklyRecap } from '@/lib/analytics/weekly-recap';
@@ -108,6 +109,13 @@ export default function HomeScreen() {
           goal={profile?.goal ?? null}
           onPress={() => router.push('/recap')}
         />
+
+        {/* Phase 2c.4 — Friend activity preview. Top 3 recent posts (own +
+            accepted-friend) shown as compact cards. Hides entirely when
+            empty so brand-new users / cardio-only solo users don't see
+            an orphan section. Reuses useFeedPosts so the feed modal
+            opens warm. */}
+        <FriendActivityRail />
 
         <View style={styles.row}>
           <MacroCard

@@ -124,6 +124,18 @@ export default function FeedScreen() {
               isOwn={item.post.user_id === user?.id}
               onToggleLike={() => onToggleLike(item)}
               onLongPress={() => onLongPressOwn(item)}
+              onPress={
+                // Phase 2c.4 — workout-kind posts navigate to the linked
+                // session. Other kinds keep the no-op tap (long-press for
+                // delete, heart for like; nothing on body tap).
+                item.post.kind === 'workout' && item.post.ref_id
+                  ? () =>
+                      router.push({
+                        pathname: '/workout/details',
+                        params: { id: item.post.ref_id! },
+                      })
+                  : undefined
+              }
             />
           )}
         />
@@ -141,11 +153,16 @@ function FeedRow({
   isOwn,
   onToggleLike,
   onLongPress,
+  onPress,
 }: {
   item: FeedItem;
   isOwn: boolean;
   onToggleLike: () => void;
   onLongPress: () => void;
+  /** Phase 2c.4 — optional tap navigation. Set for workout-kind posts
+   *  with a ref_id (links to the session details). Heart's nested
+   *  Pressable absorbs its own taps so liking still works. */
+  onPress?: () => void;
 }) {
   const name =
     item.author.display_name && item.author.display_name.trim().length > 0
@@ -155,9 +172,10 @@ function FeedRow({
 
   return (
     <Pressable
+      onPress={onPress}
       onLongPress={isOwn ? onLongPress : undefined}
       delayLongPress={400}
-      style={styles.row}>
+      style={({ pressed }) => [styles.row, pressed && onPress && styles.rowPressed]}>
       <View style={styles.headerLine}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initial}</Text>
@@ -251,6 +269,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#f3f4f6',
   },
+  // Phase 2c.4 — pressed feedback when the row has a tap handler
+  // (workout-kind posts that link to the session). No-tap rows stay
+  // visually static under press to signal non-interactivity.
+  rowPressed: { opacity: 0.85, backgroundColor: '#f9fafb' },
   headerLine: {
     flexDirection: 'row',
     alignItems: 'center',

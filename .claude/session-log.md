@@ -12,7 +12,7 @@ _See `.claude/context-hints.md` for full file lists per area._
 |------------------------|-------------------------|-----------|
 | Auth (email + Google)  | ✅ shipped              | app/(auth)/, lib/auth.tsx |
 | Onboarding (15 screens)| ✅ shipped              | app/(onboarding)/, lib/stores/onboarding.ts, lib/fitness/tdee.ts |
-| Home tab               | ✅ shipped (Phase 2b.5) | app/(tabs)/index.tsx (greeting + streak + energy balance + recap banner + macros) |
+| Home tab               | ✅ shipped (Phase 2b.5 + 2c.4) | app/(tabs)/index.tsx (greeting + streak + energy balance + recap banner + Friend activity rail + macros) |
 | Nutrition tab          | ✅ shipped (Phase 2b.5 + 2b.12) | app/(tabs)/nutrition.tsx (streak + smart shelf + snapshot + meals + per-meal P/C/F + stacked bar) |
 | Workouts tab           | ✅ shipped (Phase 2b.4) | app/(tabs)/workouts.tsx (history + resume + repeat-last) |
 | Progress tab           | ✅ shipped (Phase 2b.3d)| app/(tabs)/progress.tsx (stats + chart + insights + pace) |
@@ -49,7 +49,7 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Custom plan generator  | ❌ deferred             | — |
 | Workout PR/1RM tracker | ❌ deferred             | — |
 | Social — friend system | ✅ shipped (Phase 2c.1) | lib/social.ts, app/social/{_layout,index}.tsx, supabase/migrations/0015_friend_search.sql, app/(tabs)/profile.tsx (Friends entry), app/_layout.tsx (modal route) |
-| Social — posts + feed  | ✅ shipped (Phase 2c.2 + 2c.3) | lib/posts.ts (+`formatPRPostBody` 2c.3), app/feed/{_layout,index,compose}.tsx, supabase/migrations/0016_post_likes_privacy.sql, lib/validation/schemas.ts (postSchema), app/(tabs)/profile.tsx (Feed entry), app/workout/session.tsx (Share with friends button on PR celebration — 2c.3) |
+| Social — posts + feed  | ✅ shipped (Phase 2c.2 + 2c.3 + 2c.4) | lib/posts.ts (+`formatPRPostBody` 2c.3), app/feed/{_layout,index,compose}.tsx (+tap-to-workout 2c.4), supabase/migrations/0016_post_likes_privacy.sql, lib/validation/schemas.ts (postSchema), app/(tabs)/profile.tsx (Feed entry), app/workout/session.tsx (Share with friends button — 2c.3), components/friend-activity-rail.tsx + app/(tabs)/index.tsx (Home rail — 2c.4) |
 | Apple sign-in          | ❌ deferred past P1     | — |
 
 **Migrations carry-forward:** privacy migration originally planned as 0010 must be renumbered to **0012** since 0010 is the exercises seed and 0011 is the fasting-mode columns.
@@ -73,34 +73,6 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Completion estimate:**
 **Blockers or open questions:**
 **Next step (one thing only):**
-
----
-
-## Checkpoint — 2026-05-07 (Session 17: profile.ts hygiene fix + Phase 2b.11 — R5 volume-regression insight)
-
-**Done:** Two pieces this session — a tactical hygiene pass on `lib/profile.ts` after a real bug was found in audit, and Phase 2b.11 closing the volume-tracking loop with an insight rule. Both shipped in separate commits with lint + tsc clean.
-
-**`lib/profile.ts` hygiene fix (commit `7943a11`):** Audit found three issues. (1) Real bug — `useDeleteAccount` storage cleanup pagination was incrementing `offset` between pages, but every `bucket.remove(paths)` shrinks the underlying collection. After deleting 1000 photos, the next `list(offset=1000)` read from a now-500-row collection and returned zero, leaving 500 photos silently orphaned for any user with >1000 progress photos. Fix: keep reading from offset 0; loop terminates when list returns 0 rows or fewer than limit. (2) Style — Q&A registry section dumped a fresh batch of imports ~160 lines into the file after several function declarations. Consolidated to top of file (alphabetised the @/types/database type list). (3) Micro — dead `if (!user) return null` guard in `useProfile.queryFn`; `enabled: !!user?.id` already gates execution. Replaced with non-null assertion + comment. Codebase sweep confirmed no other files had similar issues: only one storage `.list()` call in the entire app (the one fixed), zero mid-file imports anywhere, zero TODO / FIXME / HACK comments, zero `console.log` debug detritus, all `as unknown as` casts are documented Supabase joined-query narrowing.
-
-**Recovery from VS Code save conflict:** During the audit, the user's VS Code buffer got into a broken state (mismatched quotes, missing imports, "thess" typo from an auto-import action). The "Failed to save: file content is newer" dialog flagged the conflict. We restored profile.ts via `git restore`, then applied the three fixes cleanly via Edit. User then refreshed VS Code (Restart TS Server) and the stale "5 problems" badge cleared.
-
-**Phase 2b.11 — R5 volume-regression insight:** Closes the volume-tracking loop. Phase 2b.10 added the visual "off peak" annotation on workout details when the latest session is <75% of lifetime peak; R5 surfaces the same signal in the deterministic insights rail on Progress so users see it without drilling into a specific lift.
-
-**`lib/analytics/pr-tracker.ts` (+):** New `volumeRegression(sets, options?)` helper. Detects strength lifts where the trailing 4-session average volume has dropped > the threshold (default 25%) vs. the 4 sessions immediately before. Minimum 8 sessions logged so we don't false-fire on movements with early-adoption variance. Tie-break: returns the lift with the LARGEST relative drop (the user is more interested in "what's slipping fastest" than "what slipped longest ago"). Reuses `volumeHistoryPerWorkout` internally for the per-workout aggregation walk — no duplicated logic.
-
-**`lib/analytics/insights.ts` (+R5 rule):** New `volumeRegressionInsight({strengthSets, now})` rule following the same pattern as R4 `liftPlateauInsight`. Tone neutral; copy acknowledges both "planned deload" and "fatigue / overreach" possibilities to avoid scolding a user who intentionally pulled volume. Pairs with R4 to cover both axes of strength regression: R4 catches plateaus (no new 1RM), R5 catches volume slips (sustained workload drop). The two are independent — a lift can plateau while volume holds, and volume can drop while 1RM is fresh. Wired into `runInsightRules` candidates list as the 5th entry.
-
-**Files (3 changed + memory):** lib/analytics/pr-tracker.ts (+`volumeRegression` ~80 lines), lib/analytics/insights.ts (+R5 rule + import + runner slot + header doc R5 entry, ~50 lines), .claude/context-hints.md (insights entry mentions R5; pr-tracker entry mentions `volumeRegression`), CLAUDE.md (R1–R5 in analytics list), .claude/session-log.md (this checkpoint, live arch map updated to mention R5, Session 12 archived per auto-maintenance).
-
-**Decisions:** Session-count windows ("trailing 4 vs. prior 4") not time-boxed ("trailing 21d vs. prior 21d") — lift cadence varies wildly between users (1×/week vs. 4×/week); session-count is scale-invariant. Min 8 sessions guard against early-adoption variance. Largest-drop tie-break, not longest-stalled — the freshest signal beats the deepest history when picking which lift to surface. Tone neutral with planned-deload acknowledgement — false-positive cost is "user feels nagged about a deload they chose"; copy needs to validate that path. Reuse `volumeHistoryPerWorkout` rather than duplicating the chronological + per-workout walk — wasteful (2× sort, 2× filter) but keeps the helper trivial and the cost is negligible (linear in ~500 sets max for a heavy user). Leave the R5 rule hidden from the `app/(tabs)/progress.tsx` runner caller — the existing call site already passes `strengthSets: allStrength.data ?? null`, so R5 fires automatically with no wiring change.
-
-**Bugs/fixes:** None in 2b.11 itself; the hygiene pass cleared the only known bug in the codebase.
-
-**Verification:** lint clean · tsc clean (both pieces). Awaiting on-device verification: (1) account deletion correctly purges all progress photos for users with >1000 entries; (2) R5 insight surfaces on Progress when a frequent lift's trailing 4 sessions have dropped >25% vs. the prior 4; (3) R5 hides cleanly when no lift qualifies (most users will not see it most of the time, which is correct — it's a trigger-on-anomaly rule).
-
-**Blockers:** None new. Carried (unchanged): Sentry wiring (deferred — needs `@sentry/react-native` install + Expo config-plugin wizard run + iOS/Android rebuild). Finding 4 (`post_likes` RLS) ships with social features.
-
-**Next:** On-device verification of R5, then pick the next bundle. Strong candidates: Sunday recap push notification (closes recap loop; needs `expo-notifications` native install — moderate risk), Sentry wiring (observability; needs SDK + native rebuild), or social features kickoff (Phase 3 start; privacy migration already unblocks safe queries; multi-session scope but starts with a focused friend-search using the `profiles_public` view).
 
 ---
 
@@ -208,3 +180,27 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Blockers:** Carried: Sentry wiring (deferred — `@sentry/react-native` install + Expo wizard + native rebuild). Migrations 0015 + 0016 awaiting `supabase db push`. With Finding 4 drafted in 0016, the audit doc has no unresolved security findings — only observability + test-tooling remain.
 
 **Next:** On-device verification of the share path. Then strong candidates: (a) Home-tab "Friend activity" section — recent posts from friends as a compact rail above macros, reuses `useFeedPosts`. ~2 files, polish that completes Phase 3's daily loop. (b) Tap-post-to-open-workout — wire `ref_id` so workout posts navigate to the linked workout details on tap. ~1 file, completes the back-link the schema was designed for. (c) Auto-gen `kind=milestone` posts — when a weight milestone fires from the existing `detectWeightMilestones` engine, offer the same Share-or-not Alert. ~2 files, mirrors 2c.3's pattern. (d) Friend-request + post-like push notifications — needs `expo-notifications` native install (moderate risk). (e) Sentry wiring — needs SDK + native rebuild.
+
+---
+
+## Checkpoint — 2026-05-08 (Session 22: Phase 2c.4 — Home Friend activity rail + tappable workout posts)
+
+**Done:** Phase 2c.4 shipped end-to-end at the code layer (lint + tsc clean). Two complementary improvements bundled because both are small and both raise the daily-visibility of social content. Closes Phase 3's daily loop: social was buried in Profile → Feed; now it has a Home-tab presence every time the app opens. Independently exercises the `posts.ref_id` back-link schema option that's been dormant since 0001 and that 2c.3 started writing to.
+
+**New file — `components/friend-activity-rail.tsx` (~150 lines):** Compact stacked list of top 3 recent posts (own + accepted-friend) shown directly on the Home tab between WeeklyRecapBanner and the macro card. Reuses `useFeedPosts` from Phase 2c.2 — same cache key as the full feed modal, so opening the modal after seeing the rail is a cache hit. Hides entirely when feed is empty (no orphan section for solo users / brand-new accounts). Each card shows author + first-letter avatar + 2-line truncated body + relative time + kind pill (workout/meal/milestone) + like count when > 0. Tap card OR "See all ›" CTA → /feed. Smart per-kind navigation lives in the feed itself, not here — keeps the rail's tap behaviour predictable.
+
+**Modified — `app/(tabs)/index.tsx`:** Slot `<FriendActivityRail />` between WeeklyRecapBanner and the first macros row. Adds ~250-300px of scroll length when the rail is visible; nothing when it's hidden.
+
+**Modified — `app/feed/index.tsx` (FeedRow tap handler):** Added optional `onPress` prop to FeedRow. Caller wires it for `kind='workout'` posts that have a `ref_id`, routing taps to `/workout/details?id=<ref_id>`. Other kinds remain non-tappable on body (long-press for delete on own posts + heart for like still work — heart's nested Pressable absorbs its own taps so the like button keeps working). New `rowPressed` style provides visual feedback only when there's a tap target; non-tappable rows stay static under press to signal non-interactivity.
+
+**Files (1 new + 2 modified + memory):** components/friend-activity-rail.tsx (NEW ~150 lines), app/(tabs)/index.tsx (+import + rail mount), app/feed/index.tsx (+`onPress` prop on FeedRow + caller wiring + `rowPressed` style), CLAUDE.md (Phase 2c.4 entry, Home tab description extended), .claude/context-hints.md (friend-activity-rail entry, feed tap-to-workout note), .claude/session-log.md (this checkpoint, live arch map flips Home tab to 2b.5+2c.4 and Social posts to mention 2c.4, Session 17 archived per auto-maintenance).
+
+**Decisions:** Stacked vertical cards over horizontal scroll — text-heavy posts read poorly horizontally on narrow phones; vertical fits 3 cards above the fold. Hide-when-empty over "no posts yet" coaching — Home is a primary surface and a brand-new user shouldn't see an orphan friend section before they have friends. Top-3 cap rather than scroll — Home's role is preview, the modal's role is discovery; making the rail scroll competes with the page-level scroll. Smart-tap-only-in-feed not in rail — rail tap behaviour is predictable ("everything goes to /feed"); per-kind smart navigation lives in the destination surface where the user has more context. Heart's nested Pressable absorbs taps so the row's onPress doesn't fire when the user is just liking — standard React Native Pressable nesting, but worth noting because it's load-bearing for this UX. New `rowPressed` style only triggers when there's a tap target — visual feedback should signal interactivity, not appear arbitrarily.
+
+**Bugs/fixes:** None.
+
+**Verification:** lint clean · tsc clean. Awaiting on-device test: (1) Home tab shows Friend activity rail with up to 3 cards when the user has any posts visible; (2) rail hides cleanly when there are no posts (brand-new account, solo cardio user); (3) tap a rail card → /feed opens; (4) tap "See all ›" → /feed opens; (5) in the feed, tap a workout-kind post (must have ref_id from Phase 2c.3) → /workout/details opens with that workout's data; (6) tap on heart still likes/unlikes correctly without triggering navigation; (7) long-press on own post still triggers Delete Alert; (8) tap on update-kind post (no ref_id) does nothing — no orphan navigation.
+
+**Blockers:** Carried: Sentry wiring (deferred — needs `@sentry/react-native` install + Expo wizard + native rebuild). Migrations 0015 + 0016 awaiting `supabase db push`. Audit doc still has no unresolved security findings.
+
+**Next:** On-device verification of Friend activity rail + tap-to-workout. Then strong candidates: (a) Auto-gen `kind=milestone` posts when a weight milestone fires (mirrors 2c.3's pattern; ~2 files; gets Phase 4 territory started). (b) Friend-request + post-like push notifications — `expo-notifications` install + native rebuild. (c) Sentry wiring — `@sentry/react-native` + Expo wizard + native rebuild. (d) Tap-post-to-open-workout extended: also surface "View workout" affordance on the rail card for workout-kind posts (small polish on top of 2c.4). (e) Comments on posts — schema would need a `post_comments` table + RLS + UI. Bigger scope, opens new vertical inside Phase 3.

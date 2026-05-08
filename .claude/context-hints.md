@@ -191,7 +191,13 @@
 
 ## Home tab
 - app/(tabs)/index.tsx                  — Greeting + compact streak + EnergyBalanceCard +
-                                           WeeklyRecapBanner + macros + recent log
+                                           WeeklyRecapBanner + FriendActivityRail (Phase 2c.4) +
+                                           macros + recent log
+- components/friend-activity-rail.tsx   — Phase 2c.4 — top 3 recent posts (own + accepted-friend)
+                                           as compact stacked cards. Hides when empty. Tap
+                                           card / "See all" → /feed. Reuses useFeedPosts
+                                           cache — opening the feed modal after seeing the
+                                           rail is a cache hit.
 - components/energy-balance-card.tsx    — IN/OUT/LEFT card; dynamic target = base goal + workout burn
 - lib/fitness/calorie-burn.ts           — MET-based estimateWorkoutKcal + MET_BY_CATEGORY (pure)
 - lib/workouts.ts (useTodayBurn,
@@ -214,6 +220,8 @@
                                            long-press own posts → delete. Kind pill
                                            shown for non-update kinds (workout / meal /
                                            milestone — auto-generated, Phase 4 territory).
+                                           Phase 2c.4: tap a workout-kind post (with ref_id)
+                                           → /workout/details for that session.
                                            Empty state coaches Add friends or Compose.
 - app/feed/compose.tsx                  — Single text field (max 500 chars), counter
                                            shifts amber at 80%, red at 100%. v1 = text-only
