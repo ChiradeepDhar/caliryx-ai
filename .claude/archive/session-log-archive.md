@@ -584,3 +584,29 @@ Added styles: `rowNameLine` (flexDirection row), `regionalPill` (amber bg #fef3c
 **Blockers:** Carried: Sentry wiring (deferred — needs `@sentry/react-native` install + Expo config-plugin wizard run + iOS/Android rebuild). Migration 0015 awaiting `supabase db push`. Finding 4 (`post_likes` RLS tightening) ships with the post-feed iteration.
 
 **Next:** On-device verification of friend system after `supabase db push`. Then natural follow-ups: post composer + feed (the next slice of social — `posts` and `post_likes` tables already exist; Finding 4 RLS tightening ships there), friend-request push notification (which would also unblock the 2b.5 Sunday recap push), or batch profile-resolution RPC to fix the "User <uuid>" placeholder for incoming requests from strangers.
+
+---
+
+## Checkpoint — 2026-05-07 (Session 20: Phase 2c.2 — Posts core / Phase 3 second installment)
+
+**Done:** Phase 3 second installment shipped end-to-end at the code layer. Posts UI + data layer over the existing `posts` and `post_likes` tables from migration 0001 (which were schema-only since day one), plus migration 0016 closing the last open audit finding. Lint + tsc clean. The friend system shipped in Phase 2c.1 now has content for friends to see; without this, Phase 3 was a phone book without calls.
+
+**New migration — `0016_post_likes_privacy.sql`:** Tightens `post_likes` SELECT to "iff caller can read the parent post" via an EXISTS subquery against `posts` + `friendships`. Closes Finding 4 (LOW) from `.claude/security-audit.md`. The original `using (true)` policy let any signed-in user dump the full likes table — by extension, learn who liked which post even if they couldn't read the post itself. Now likes inherit the parent post's self-or-friend visibility.
+
+**New file — `lib/posts.ts` (~250 lines):** Data layer. `useFeedPosts()` returns `FeedItem[]` shaped as `{post, author, likeCount, hasLiked}` — joined with author profile inline via Supabase FK syntax (`author:profiles!user_id`), with like aggregation client-side from a single batched `post_likes` query. We don't paginate v1: a 50-row latest-feed pull is cheap. `useCreatePost(input)` validates via `postSchema`. `useDeletePost(id)` cascades through the FK to `post_likes`. `useLikePost(id)` swallows 23505 unique_violation as a no-op. `useUnlikePost(id)` is naturally idempotent. `formatRelativeTime(iso)` shared compact formatter.
+
+**New file — `lib/validation/schemas.ts` (+):** New `postSchema` — body 1-500 chars, kind enum with `update` default, optional ref_id uuid for future auto-generated posts. Strict mode rejects unknown columns.
+
+**New files — `app/feed/{_layout,index,compose}.tsx`:** Modal stack with two screens. Index is the feed list — pull-to-refresh, tap-heart to like/unlike, long-press own posts to delete. Each row shows the first-letter avatar bubble, author name with "· you" tag, relative timestamp, body, kind pill for non-update kinds, and a like button. Empty state coaches Add friends or Compose. Compose is a single multiline TextInput with a 500-char counter that shifts amber at 80% and red at 100%.
+
+**Files (5 new + 4 modified + memory triumvirate + auto-archive):** supabase/migrations/0016_post_likes_privacy.sql (NEW), lib/posts.ts (NEW), app/feed/_layout.tsx (NEW), app/feed/index.tsx (NEW), app/feed/compose.tsx (NEW), lib/validation/schemas.ts (+postSchema), app/_layout.tsx (+feed modal route), app/(tabs)/profile.tsx (+Feed entry), .claude/security-audit.md (Finding 4 + checklist), CLAUDE.md, .claude/context-hints.md, .claude/session-log.md.
+
+**Decisions:** Ship feed list + compose + like together — a feed without compose is read-only. Like-count computed client-side from a batched `post_likes` query rather than a SQL view. 50-row hard limit instead of cursor pagination — premature for v1. Idempotent like/unlike — swallowing the 23505 unique_violation matches optimistic UI expectations. Profile-tab Feed entry alongside Friends rather than a 4th tab. Composer caps body at 500 chars — fitness microblogging not commentary.
+
+**Bugs/fixes:** None.
+
+**Verification:** lint clean · tsc clean. Awaiting `supabase db push` to apply migration 0016.
+
+**Blockers:** Carried: Sentry wiring (deferred). Migrations 0015 + 0016 awaiting `supabase db push`. With Finding 4 drafted, audit doc has no unresolved security findings.
+
+**Next:** On-device verification of feed + likes after `supabase db push`. Then auto-generated workout / milestone posts; friend-request + post-like push notifications; Home-tab "Friend activity" section; Sentry wiring.

@@ -3,9 +3,16 @@ import type { Session, User } from '@supabase/supabase-js';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 
+import { configurePushHandler, registerPushToken } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
+
+// Configure the foreground notification handler once at module load.
+// This sets what happens when a push arrives while the app is open
+// (we show a banner + sound; default behaviour without this is to
+// silently swallow the notification, which feels broken).
+configurePushHandler();
 
 type AuthContextValue = {
   session: Session | null;
@@ -64,6 +71,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
       .signInWithIdToken({ provider: 'google', token: idToken })
       .catch((err) => console.error('[auth] google signIn failed', err));
   }, [googleResponse]);
+
+  // Phase 2d.1 — register the device's Expo push token whenever a
+  // user becomes signed in. Fire-and-forget; failures are logged
+  // inside registerPushToken and never bubble up to break the auth
+  // flow. Re-runs when the user id changes (e.g. account switch on
+  // the same device) so the new account inherits this device's
+  // token. Simulators / users who deny permissions get a silent null.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    registerPushToken(supabase, userId);
+  }, [session?.user?.id]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

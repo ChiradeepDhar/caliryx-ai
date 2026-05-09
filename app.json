@@ -55,7 +55,13 @@
       ],
       "expo-secure-store",
       "expo-web-browser",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "color": "#111827"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,

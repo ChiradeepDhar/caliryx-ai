@@ -226,6 +226,15 @@ export const profileUpdateSchema = z
       .max(23, 'Hour must be 0-23')
       .nullable()
       .optional(),
+    // Migration 0018: Expo push token. Format `ExponentPushToken[<base64>]`
+    // — bracket-wrapped base64 ~150 chars total. We bound at 256 to allow
+    // some headroom; tokens that don't match the prefix are rejected.
+    expo_push_token: z
+      .string()
+      .max(256, 'Push token too long')
+      .regex(/^ExponentPushToken\[/, 'Invalid Expo push token format')
+      .nullable()
+      .optional(),
     onboarding_completed_at: isoDateSchema.nullable().optional(),
   })
   // Reject any extra keys — defence-in-depth against accidentally writing

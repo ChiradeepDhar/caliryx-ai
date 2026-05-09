@@ -92,6 +92,12 @@ export type ProfileRow = {
   // Optional override for eating-window start hour (0-23). NULL = derive
   // from `fasting_mode` defaults (see lib/fitness/fasting.ts).
   eating_window_start_hour: number | null;
+  // Added in migration 0018. Expo push token (form: ExponentPushToken[xxx]).
+  // Read access revoked from `authenticated` at the column-grant level —
+  // even friends can't see each other's tokens. Only SECURITY DEFINER
+  // trigger functions read it server-side. Written by the user themselves
+  // via lib/push.ts on auth-state change.
+  expo_push_token: string | null;
   onboarding_completed_at: string | null;
   created_at: string;
   updated_at: string;

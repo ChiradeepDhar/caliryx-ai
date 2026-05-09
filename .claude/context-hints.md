@@ -12,7 +12,18 @@
 
 ## Shared infrastructure (read for any feature)
 - lib/supabase.ts                       — Supabase client + SecureStore adapter
-- lib/auth.tsx                          — AuthProvider, session, sign-in/up/out
+- lib/auth.tsx                          — AuthProvider, session, sign-in/up/out. Phase 2d.1
+                                           also calls registerPushToken on auth-state change
+                                           and configures the foreground push handler at
+                                           module load.
+- lib/push.ts                           — Phase 2d.1 — Expo push token registration.
+                                           registerPushToken(supabase, userId) requests iOS
+                                           permissions, sets up Android channel, fetches
+                                           token via getExpoPushTokenAsync, upserts to
+                                           profiles.expo_push_token. Best-effort: simulator
+                                           / denied permissions / no EAS project → silent
+                                           null, never bubbles. configurePushHandler sets
+                                           foreground banner+sound display.
 - lib/profile.ts                        — useProfile, useUpdateProfile (upsert), isOnboarded
 - lib/query.ts                          — React Query provider
 - lib/validation/schemas.ts             — Zod schemas for every write path
