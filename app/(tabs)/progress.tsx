@@ -44,6 +44,7 @@ import {
   topRecentPRs,
   type LiftPRSummary,
 } from '@/lib/analytics/pr-tracker';
+import { formatMilestonePostBody, useCreatePost } from '@/lib/posts';
 import {
   detectWeightMilestones,
   weightTrend,
@@ -683,6 +684,12 @@ function CalorieContextCard({
  * Weight-milestone banner. Thin wrapper that maps the typed milestone
  * record to its UI copy + persistent dismissal key. Keeping the mapping in
  * one place means adding a new milestone type is a single-file change.
+ *
+ * Phase 2c.6: when the user taps Share on the banner, we create a
+ * `kind='milestone'` post with the same title + body as the in-app
+ * banner, so friends see the celebratory copy verbatim. Failure to
+ * post surfaces an Alert via the throw-to-keep-banner contract that
+ * MilestoneBanner exposes; success auto-dismisses.
  */
 function WeightMilestoneBanner({
   milestone,
@@ -691,12 +698,29 @@ function WeightMilestoneBanner({
 }) {
   const key = milestoneKeyOf(milestone);
   const copy = milestoneCopy(milestone);
+  const createPost = useCreatePost();
+
+  const onShare = async () => {
+    try {
+      await createPost.mutateAsync({
+        body: formatMilestonePostBody(copy.title, copy.body),
+        kind: 'milestone',
+        ref_id: null,
+      });
+    } catch (err) {
+      Alert.alert('Could not share', (err as Error).message);
+      // Re-throw so the banner stays visible — the user can retry.
+      throw err;
+    }
+  };
+
   return (
     <MilestoneBanner
       milestoneKey={key}
       title={copy.title}
       body={copy.body}
       eligible
+      onShare={onShare}
     />
   );
 }

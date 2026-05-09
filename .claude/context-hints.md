@@ -177,7 +177,11 @@
                                            previousWeekWindow, formatWeekLabel,
                                            buildWeeklyRecap (Mon-Sun, local tz)
 - components/streak-badge.tsx           — Full row + compact pill variants
-- components/milestone-banner.tsx       — SecureStore-backed dismissal
+- components/milestone-banner.tsx       — SecureStore-backed dismissal. Phase 2c.6:
+                                           optional `onShare` prop renders a "Share"
+                                           pill alongside the dismiss X; success
+                                           auto-dismisses, throw-to-keep-visible
+                                           contract for retry on failure.
 - components/trend-card.tsx             — Tone-coded insight card (also reused for Insights)
 - components/weekly-recap-card.tsx      — WeeklyRecapBanner (compact, Home) +
                                            WeeklyRecapHero (forwardRef'd capture target)
@@ -237,7 +241,9 @@
                                            is no-op), formatRelativeTime helper,
                                            formatPRPostBody (Phase 2c.3 — friend-facing
                                            PR copy distinct from formatPRLine; collapses
-                                           to one line per exercise + top-5 cap).
+                                           to one line per exercise + top-5 cap),
+                                           formatMilestonePostBody (Phase 2c.6 — adds
+                                           🎉 prefix + body line for milestone-kind posts).
                                            commentCount field added in Phase 2c.5.
 - supabase/migrations/0016_post_likes_privacy.sql — Tightens post_likes SELECT to "iff
                                            caller can read parent post" via EXISTS subquery.

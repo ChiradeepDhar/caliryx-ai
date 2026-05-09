@@ -348,6 +348,29 @@ export function formatPRPostBody(prs: PRRecord[]): string {
 }
 
 /**
+ * Format a milestone (streak crossed, kg lost, goal reached, etc.) as a
+ * friend-facing post body. Phase 2c.6 — pairs with the existing
+ * `formatPRPostBody` for the workout/PR path; together they cover the
+ * three social-share triggers (workouts, milestones, weekly recap; the
+ * recap path uses view-shot PNG + native share sheet, not posts).
+ *
+ * Title comes in clean (the in-app `MilestoneBanner` adds its own 🎉
+ * prefix at the JSX layer, so the title string itself is just "First
+ * kilo down!"). We add our own emoji prefix here so the friend-facing
+ * post has the same celebratory tone without depending on the banner's
+ * render layer.
+ *
+ * Examples:
+ *   "🎉 First kilo down!\nA kilo gone is a real signal."
+ *   "🎉 Hit my goal weight!"
+ *
+ * Body is optional — some milestones have no secondary copy.
+ */
+export function formatMilestonePostBody(title: string, body?: string): string {
+  return body ? `🎉 ${title}\n${body}` : `🎉 ${title}`;
+}
+
+/**
  * Compact relative-time formatter shared with other social surfaces.
  * "now" / "5m" / "3h" / "2d" / falls back to date string after a week.
  */

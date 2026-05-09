@@ -39,12 +39,31 @@ type Props = {
   body?: string;
   /** Render only when the milestone actually applies. Defaults true. */
   eligible?: boolean;
+  /**
+   * Phase 2c.6 — optional share-to-feed handler. When provided, renders
+   * a "Share" button alongside the dismiss X. The handler is async; the
+   * banner stays visible until the handler resolves so a slow network
+   * doesn't make the banner vanish before the post lands. On success
+   * (handler resolves without throwing), the banner auto-dismisses (as
+   * if the user tapped X) so they don't see "Share" still on a milestone
+   * they just shared. Throw to keep the banner visible (e.g. user
+   * cancelled the share, or a network error occurred — the caller is
+   * expected to surface its own Alert in that case).
+   */
+  onShare?: () => Promise<void>;
 };
 
-export function MilestoneBanner({ milestoneKey, title, body, eligible = true }: Props) {
+export function MilestoneBanner({
+  milestoneKey,
+  title,
+  body,
+  eligible = true,
+  onShare,
+}: Props) {
   const { user } = useAuth();
   const fullKey = user ? `milestone:${user.id}:${milestoneKey}` : null;
   const [state, setState] = useState<'loading' | 'shown' | 'dismissed'>('loading');
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,6 +97,23 @@ export function MilestoneBanner({ milestoneKey, title, body, eligible = true }: 
     }
   };
 
+  const onSharePress = async () => {
+    if (!onShare || sharing) return;
+    setSharing(true);
+    try {
+      await onShare();
+      // Successful share → auto-dismiss. The user just told friends about
+      // this milestone; leaving the Share button on the banner would
+      // tempt a duplicate post.
+      onDismiss();
+    } catch {
+      // Caller is expected to surface its own Alert. Banner stays visible
+      // so the user can retry.
+    } finally {
+      setSharing(false);
+    }
+  };
+
   if (state !== 'shown') return null;
 
   return (
@@ -86,6 +122,17 @@ export function MilestoneBanner({ milestoneKey, title, body, eligible = true }: 
         <Text style={styles.title}>🎉 {title}</Text>
         {body ? <Text style={styles.body}>{body}</Text> : null}
       </View>
+      {onShare ? (
+        <Pressable
+          hitSlop={6}
+          onPress={onSharePress}
+          disabled={sharing}
+          style={[styles.shareBtn, sharing && styles.shareBtnPending]}
+          accessibilityRole="button"
+          accessibilityLabel="Share milestone with friends">
+          <Text style={styles.shareText}>{sharing ? '…' : 'Share'}</Text>
+        </Pressable>
+      ) : null}
       <Pressable hitSlop={10} onPress={onDismiss} style={styles.dismiss}>
         <Text style={styles.dismissText}>✕</Text>
       </Pressable>
@@ -115,4 +162,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#d1fae5',
   },
   dismissText: { fontSize: 14, color: '#065f46', fontWeight: '700' },
+  // Phase 2c.6 — share-to-feed pill, sits between the body and dismiss X.
+  // Uses the dark-emerald that pairs with the existing pale-mint card so
+  // the action reads as primary without breaking the celebratory palette.
+  shareBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#065f46',
+  },
+  shareBtnPending: { opacity: 0.6 },
+  shareText: { fontSize: 12, fontWeight: '700', color: '#ecfdf5' },
 });
