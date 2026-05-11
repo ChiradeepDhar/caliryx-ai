@@ -263,7 +263,7 @@ will refuse to build.
 ### "Send feedback" doesn't open mail
 
 The tester's phone has no default mail app configured. They can
-email feedback@calify.app (or whatever you set as
+email califyai.feedback@gmail.com (or whatever you set as
 `extra.feedbackEmail`) directly.
 
 ### Migrations partially applied — RLS errors in the app

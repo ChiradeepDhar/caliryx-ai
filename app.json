@@ -72,9 +72,11 @@
     },
     "extra": {
       "eas": {
-        "projectId": ""
+        "projectId": "1b7217a0-df99-4488-b340-09cc45675380"
       },
-      "feedbackEmail": "feedback@calify.app"
-    }
+      "feedbackEmail": "califyai.feedback@gmail.com",
+      "router": {}
+    },
+    "owner": "cdhar"
   }
 }

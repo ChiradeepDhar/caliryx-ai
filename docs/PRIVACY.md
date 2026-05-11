@@ -5,7 +5,7 @@ _Last updated: 2026-05-09 (Phase 2e.1 beta draft)_
 This is a working draft for the friends-and-family beta. We will revise
 this document before any public release. If you are a beta tester and
 something here does not match your understanding, email
-**feedback@calify.app** so we can fix it.
+**califyai.feedback@gmail.com** so we can fix it.
 
 ---
 
@@ -16,7 +16,7 @@ people in India track calories, workouts, and body progress. The app
 is currently in private beta with a small group of testers.
 
 - **Data fiduciary**: Calify AI (the operator of this app)
-- **Beta contact**: feedback@calify.app
+- **Beta contact**: califyai.feedback@gmail.com
 - **Grievance officer**: same email until we have a separate
   appointee (required by India's DPDP Act 2023 once we exit beta).
 
@@ -150,7 +150,7 @@ We do **NOT**:
   for "marketing". Your progress photos are purged from storage
   first, then your user row is deleted, which cascades the rest.
 - **Failed delete**: if our deletion process fails partway through,
-  email feedback@calify.app and we'll complete the deletion manually.
+  email califyai.feedback@gmail.com and we'll complete the deletion manually.
 
 ## 8. Your rights
 
@@ -163,7 +163,7 @@ Under India's DPDP Act 2023, you have the right to:
    tab triggers a hard delete. This is irreversible.
 4. **Withdraw consent** — for push notifications, in your device
    settings. For the app entirely, by deleting your account.
-5. **Grievance redressal** — email feedback@calify.app. We will
+5. **Grievance redressal** — email califyai.feedback@gmail.com. We will
    respond within 7 days.
 
 If you are in a jurisdiction with stronger rights (EU GDPR,
@@ -188,7 +188,7 @@ This is a beta. We may add features that change what we collect. When
 that happens, we will update this document and notify you in-app.
 
 Bugs are expected. If you find one that exposes data in a way this
-document does not describe, please email feedback@calify.app
+document does not describe, please email califyai.feedback@gmail.com
 immediately. We will treat it as a priority issue.
 
 ## 11. Changes to this policy
@@ -200,4 +200,4 @@ revision.
 ---
 
 _If anything in this document is unclear or wrong, tell us at
-feedback@calify.app and we will fix it._
+califyai.feedback@gmail.com and we will fix it._
