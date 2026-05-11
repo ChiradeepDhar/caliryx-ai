@@ -374,7 +374,20 @@
 - hooks/use-color-scheme.ts             — Color scheme hook
 
 ## Build / config
-- package.json, tsconfig.json, app.json, eas.json
+- package.json, tsconfig.json, app.json
+- eas.json                              — Phase 2e.1 — EAS Build profiles
+                                           (development / preview / production).
+                                           Preview profile builds Android APK for
+                                           internal distribution to beta testers.
+                                           appVersionSource: remote so EAS auto-
+                                           increments build numbers.
+- docs/PRIVACY.md                       — Phase 2e.1 — Privacy policy for beta.
+                                           Host on GitHub Pages; URL needed for
+                                           App Store Connect when iOS lands.
+- docs/BETA_RELEASE.md                  — Phase 2e.1 — Beta release runbook.
+                                           Sequential steps to cut a beta APK
+                                           via EAS Build and distribute. Includes
+                                           troubleshooting + cost summary.
 - .github/workflows/                    — CI
 - CLAUDE.md                             — Project memory (read first)
 - .claude/session-log.md                — Permanent session log

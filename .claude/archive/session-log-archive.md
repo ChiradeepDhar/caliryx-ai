@@ -610,3 +610,25 @@ Added styles: `rowNameLine` (flexDirection row), `regionalPill` (amber bg #fef3c
 **Blockers:** Carried: Sentry wiring (deferred). Migrations 0015 + 0016 awaiting `supabase db push`. With Finding 4 drafted, audit doc has no unresolved security findings.
 
 **Next:** On-device verification of feed + likes after `supabase db push`. Then auto-generated workout / milestone posts; friend-request + post-like push notifications; Home-tab "Friend activity" section; Sentry wiring.
+
+---
+
+## Checkpoint — 2026-05-07 (Session 21: Phase 2c.3 — Auto-generated workout posts on PR)
+
+**Done:** Phase 2c.3 shipped end-to-end at the code layer (lint + tsc clean). Connects Phase 2b.7's PR detection to Phase 2c.2's posts so friends see your wins automatically when you opt in. Two files + memory.
+
+**`lib/posts.ts` (+):** New `formatPRPostBody(prs: PRRecord[])` helper. Friend-facing copy distinct from `formatPRLine` in pr-tracker.ts. Collapses to ONE line per exercise, picking the most striking PR type by weight > 1rm > volume rank. Single-PR: "🏆 New PR on Bench Press: 85 kg × 5 (up from 82.5 kg)". Multi-PR: header + bullet list, top-5 cap with "+ N more" overflow.
+
+**`app/workout/session.tsx`:** PR Alert gains two buttons. "Just for me" (cancel-style) is the existing dismiss; "Share with friends" (default-style) calls `useCreatePost.mutateAsync` with `kind='workout'` and `ref_id=workoutId`, then dismisses. Failure-path falls through to dismissAll.
+
+**Files (2 changed + memory):** lib/posts.ts, app/workout/session.tsx, CLAUDE.md, .claude/context-hints.md, .claude/session-log.md.
+
+**Decisions:** Opt-in per workout (silent auto-share felt aggressive); distinct formatPRPostBody from formatPRLine; failure-path dismissAll so a failed post never blocks the workout from ending; ref_id exercises the schema's full intent (dormant since 0001).
+
+**Bugs/fixes:** None.
+
+**Verification:** lint clean · tsc clean.
+
+**Blockers:** Carried: Sentry wiring, migrations 0015+0016 awaiting db push.
+
+**Next:** Home-tab "Friend activity" rail; tap-post-to-open-workout; milestone auto-gen; push notifications; Sentry.

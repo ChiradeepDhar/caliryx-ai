@@ -3,6 +3,9 @@
     "name": "Calify AI",
     "slug": "calify-ai",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "califyai",
@@ -70,7 +73,8 @@
     "extra": {
       "eas": {
         "projectId": ""
-      }
+      },
+      "feedbackEmail": "feedback@calify.app"
     }
   }
 }

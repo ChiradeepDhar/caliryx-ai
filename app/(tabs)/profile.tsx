@@ -1,9 +1,12 @@
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -44,6 +47,78 @@ export default function ProfileScreen() {
         },
       },
     ]);
+  };
+
+  /**
+   * Open the platform mail composer with a feedback template pre-filled
+   * with diagnostic info (Phase 2e.1 beta readiness).
+   *
+   * Why pre-fill: a tester typing "the app crashed" tells us nothing.
+   * Auto-attaching app version + device + user id (truncated) lets us
+   * triage from the email alone without a back-and-forth. The template
+   * also includes "What happened / Expected / Steps" prompts so the
+   * user fills the gaps without having to think about format.
+   *
+   * Recipient is read from `app.json → extra.feedbackEmail`. If that's
+   * empty (placeholder not yet replaced by the project owner), we fall
+   * back to a coaching Alert rather than firing a broken mailto.
+   */
+  const openFeedback = async () => {
+    const recipient =
+      (Constants.expoConfig?.extra as { feedbackEmail?: string } | undefined)
+        ?.feedbackEmail ?? '';
+    if (!recipient) {
+      Alert.alert(
+        'Feedback not configured',
+        'Set feedbackEmail in app.json extra to enable in-app feedback.',
+      );
+      return;
+    }
+
+    const appVersion = Constants.expoConfig?.version ?? 'dev';
+    const buildNumber =
+      Platform.OS === 'ios'
+        ? Constants.expoConfig?.ios?.buildNumber ?? '—'
+        : `${Constants.expoConfig?.android?.versionCode ?? '—'}`;
+    const deviceLabel = Device.isDevice
+      ? `${Device.modelName ?? 'Unknown'} (${Device.osName ?? Platform.OS} ${Device.osVersion ?? ''})`.trim()
+      : `${Platform.OS} simulator`;
+    const userId = user?.id ? user.id.slice(0, 8) : 'anon';
+
+    const subject = `Calify AI Beta Feedback — v${appVersion} (${buildNumber})`;
+    const body =
+      `[App] Calify AI v${appVersion} build ${buildNumber}\n` +
+      `[Device] ${deviceLabel}\n` +
+      `[User] ${userId}\n` +
+      `\n` +
+      `What happened:\n` +
+      `(describe what you were doing)\n` +
+      `\n` +
+      `What you expected:\n` +
+      `(describe what should have happened)\n` +
+      `\n` +
+      `Steps to reproduce:\n` +
+      `1.\n` +
+      `2.\n` +
+      `3.\n`;
+
+    const url = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    try {
+      const canOpen = await Linking.canOpenURL(url);
+      if (!canOpen) {
+        Alert.alert(
+          'No mail app',
+          `Email your feedback to ${recipient}.`,
+        );
+        return;
+      }
+      await Linking.openURL(url);
+    } catch (err) {
+      Alert.alert(
+        'Could not open mail',
+        `Email your feedback to ${recipient}. (${(err as Error).message})`,
+      );
+    }
   };
 
   const armed = confirmText.trim().toUpperCase() === DELETE_CONFIRM_WORD;
@@ -136,6 +211,26 @@ export default function ProfileScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.prefsLabel}>Feed</Text>
             <Text style={styles.prefsSub}>Posts from you and your friends</Text>
+          </View>
+          <Text style={styles.prefsChevron}>›</Text>
+        </Pressable>
+
+        {/* Send feedback entry — Phase 2e.1 (beta readiness). Opens
+            mailto: with prefilled diagnostic info (app version, device,
+            user id) so beta-tester emails carry enough context to
+            triage without a back-and-forth. Recipient is configured
+            in app.json → extra.feedbackEmail. */}
+        <Pressable
+          style={styles.prefsRow}
+          onPress={openFeedback}
+          accessibilityRole="button"
+        >
+          <Text style={styles.prefsEmoji}>💌</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.prefsLabel}>Send feedback</Text>
+            <Text style={styles.prefsSub}>
+              Report bugs or share what you&apos;d like to see
+            </Text>
           </View>
           <Text style={styles.prefsChevron}>›</Text>
         </Pressable>
