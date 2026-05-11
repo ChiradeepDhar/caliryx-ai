@@ -83,9 +83,11 @@ desktop.ini
 coverage/
 .nyc_output/
 
-# ---- Sentry / EAS local caches ----
+# ---- Sentry / EAS / Supabase CLI local caches ----
 .sentryclirc
 .eas/
+supabase/.temp/
+supabase/.branches/
 
 # ---- Legacy scaffold leftovers ----
 app-example/
