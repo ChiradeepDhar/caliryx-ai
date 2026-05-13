@@ -49,11 +49,61 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
+
+    // On cold start, restore the session from SecureStore AND validate it
+    // against the server (Phase 2e.2 hotfix).
+    //
+    // Why the validation: `getSession()` returns whatever JWT is cached
+    // in SecureStore — it doesn't check whether the underlying auth.users
+    // row still exists server-side. If the user was deleted (manual
+    // dashboard delete, test reset, account-deletion RPC) but the device
+    // still has the JWT, every authenticated query fails downstream with
+    // confusing errors:
+    //   - profiles upsert: 23503 foreign-key violation (profile.id → auth.users)
+    //   - profiles read: returns empty (RLS filter on auth.uid())
+    //   - everything else: weird permission errors
+    //
+    // The user has no in-app path to recover without uninstalling the
+    // app (Sign-out button lives on the Profile tab which they can't
+    // reach if onboarding is wedged). Validating on mount catches the
+    // stale-JWT case and force-signs-out locally so the auth gate routes
+    // them back to sign-in cleanly.
+    //
+    // Cost: one extra round-trip to /auth/v1/user on every cold start.
+    // Mitigated by Supabase Auth's CDN edge — usually < 100ms.
+    (async () => {
+      const { data } = await supabase.auth.getSession();
       if (!mounted) return;
-      setSession(data.session);
-      setLoading(false);
-    });
+
+      if (!data.session) {
+        setSession(null);
+        setLoading(false);
+        return;
+      }
+
+      // Validate: hit /auth/v1/user. If the JWT references a deleted
+      // user, this returns 401 / 403 / error.
+      try {
+        const { data: userData, error } = await supabase.auth.getUser();
+        if (!mounted) return;
+        if (error || !userData?.user) {
+          // Stale JWT pointing at a non-existent user. Drop the local
+          // token so AuthGate routes to /sign-in. `scope: 'local'`
+          // avoids hitting Supabase with an invalid JWT.
+          await supabase.auth.signOut({ scope: 'local' });
+          setSession(null);
+        } else {
+          setSession(data.session);
+        }
+      } catch {
+        // Network failure during validation — keep the session and let
+        // the user retry. Don't sign them out on a transient hiccup.
+        if (mounted) setSession(data.session);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
     });
