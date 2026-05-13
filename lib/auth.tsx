@@ -50,6 +50,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let mounted = true;
 
+    // Hard timeout — if auth init hasn't completed in 8 seconds, force
+    // loading=false so the AuthGate at least routes the user somewhere
+    // (most likely sign-in, since session will be null after a failed
+    // restore). Better to show the user the sign-in screen than leave
+    // them staring at a spinner forever, which is what testers reported
+    // when their devices had a slow first connection to Supabase.
+    //
+    // 8s is generous — Supabase's getSession is usually local (SecureStore
+    // read, < 100ms) but token refresh on init can dial out. Anything
+    // longer than 8s and the network is hosed enough that we're better
+    // off letting the user retry from sign-in.
+    const timeoutId = setTimeout(() => {
+      if (mounted) {
+        // eslint-disable-next-line no-console
+        console.warn('[auth] init timed out after 8s; forcing loading=false');
+        setLoading(false);
+      }
+    }, 8000);
+
     // On cold start, restore the session from SecureStore AND validate it
     // against the server (Phase 2e.2 hotfix).
     //
@@ -71,36 +90,53 @@ export function AuthProvider({ children }: PropsWithChildren) {
     //
     // Cost: one extra round-trip to /auth/v1/user on every cold start.
     // Mitigated by Supabase Auth's CDN edge — usually < 100ms.
+    //
+    // EVERY async call here is wrapped in try/catch so a network failure
+    // (rejected promise) doesn't leave loading=true forever. The original
+    // .then()-only chain that this replaced had exactly that bug —
+    // testers on flaky networks saw infinite spinner.
     (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!mounted) return;
-
-      if (!data.session) {
-        setSession(null);
-        setLoading(false);
-        return;
-      }
-
-      // Validate: hit /auth/v1/user. If the JWT references a deleted
-      // user, this returns 401 / 403 / error.
       try {
-        const { data: userData, error } = await supabase.auth.getUser();
+        const { data } = await supabase.auth.getSession();
         if (!mounted) return;
-        if (error || !userData?.user) {
-          // Stale JWT pointing at a non-existent user. Drop the local
-          // token so AuthGate routes to /sign-in. `scope: 'local'`
-          // avoids hitting Supabase with an invalid JWT.
-          await supabase.auth.signOut({ scope: 'local' });
+
+        if (!data.session) {
           setSession(null);
-        } else {
-          setSession(data.session);
+          return;
         }
-      } catch {
-        // Network failure during validation — keep the session and let
-        // the user retry. Don't sign them out on a transient hiccup.
-        if (mounted) setSession(data.session);
+
+        // Validate: hit /auth/v1/user. If the JWT references a deleted
+        // user, this returns 401 / 403 / error.
+        try {
+          const { data: userData, error } = await supabase.auth.getUser();
+          if (!mounted) return;
+          if (error || !userData?.user) {
+            // Stale JWT pointing at a non-existent user. Drop the local
+            // token so AuthGate routes to /sign-in. `scope: 'local'`
+            // avoids hitting Supabase with an invalid JWT.
+            await supabase.auth.signOut({ scope: 'local' });
+            setSession(null);
+          } else {
+            setSession(data.session);
+          }
+        } catch {
+          // Network failure during validation — keep the session and let
+          // the user retry. Don't sign them out on a transient hiccup.
+          if (mounted) setSession(data.session);
+        }
+      } catch (e) {
+        // getSession() itself rejected (SecureStore failure, network
+        // issue during initial token refresh, etc.). Fall back to a
+        // signed-out state so AuthGate routes to sign-in — at least
+        // the user can recover by signing in fresh.
+        // eslint-disable-next-line no-console
+        console.warn('[auth] getSession failed during init:', e);
+        if (mounted) setSession(null);
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setLoading(false);
+          clearTimeout(timeoutId);
+        }
       }
     })();
 
@@ -109,6 +145,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     });
     return () => {
       mounted = false;
+      clearTimeout(timeoutId);
       sub.subscription.unsubscribe();
     };
   }, []);
