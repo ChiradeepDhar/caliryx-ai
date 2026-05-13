@@ -444,6 +444,60 @@ a:hover, a:focus {
 .site-main blockquote p:last-child { margin-bottom: 0; }
 
 /* ---------------------------------------------------------------------------
+   Contact card — robust replacement for fragile mailto: links
+   Shows email as visibly-copyable text + two buttons (Gmail compose + native
+   mail app), plus a hint about copy-paste fallback. This covers:
+     - Mobile users (their mail-app button works)
+     - Gmail users on desktop (their Gmail-compose button works)
+     - Users on a browser with no mail handler (they copy + paste)
+   ------------------------------------------------------------------------- */
+
+.contact-card {
+  margin: 24px 0;
+  padding: 22px 24px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+}
+.contact-card .contact-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b7280;
+  margin: 0 0 6px;
+}
+.contact-card .contact-email {
+  margin: 0 0 14px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.contact-card .contact-email code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  color: #111827;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.contact-card .contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.contact-card .contact-actions .cta {
+  padding: 10px 18px;
+  font-size: 14px;
+}
+.contact-card .contact-hint {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+/* ---------------------------------------------------------------------------
    CTA button (used on landing)
    ------------------------------------------------------------------------- */
 
@@ -552,11 +606,27 @@ a:hover, a:focus {
   align-items: center;
   gap: 8px;
 }
-.footer-right a {
+.footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.footer-right .footer-email code {
+  background: transparent;
+  padding: 0;
+  font-size: 13px;
+  color: #374151;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.footer-right .footer-link {
   color: #4f46e5;
   border: 0;
+  font-weight: 600;
+  font-size: 13px;
 }
-.footer-right a:hover { border-bottom: 1px solid currentColor; }
+.footer-right .footer-link:hover { border-bottom: 1px solid currentColor; }
 
 /* ---------------------------------------------------------------------------
    Print styles — testers may want to save the privacy policy as PDF

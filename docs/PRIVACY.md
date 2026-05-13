@@ -199,6 +199,12 @@ Material changes will be announced in-app and on this page. The "Last updated" d
 
 ---
 
-<div class="callout callout--neutral">
-  <p>If anything on this page is unclear or wrong, tell us at <a href="mailto:califyai.feedback@gmail.com">califyai.feedback@gmail.com</a> and we'll fix it. The privacy policy of an app you trust should be easy to read — that's our standard.</p>
+<div class="contact-card">
+  <p class="contact-label">Questions about this policy?</p>
+  <p class="contact-email"><code>califyai.feedback@gmail.com</code></p>
+  <div class="contact-actions">
+    <a class="cta" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=califyai.feedback@gmail.com&amp;su=Calify%20AI%20privacy%20question" target="_blank" rel="noopener">Compose in Gmail</a>
+    <a class="cta cta--secondary" href="mailto:califyai.feedback@gmail.com?subject=Calify%20AI%20privacy%20question">Open in mail app</a>
+  </div>
+  <p class="contact-hint">If anything on this page is unclear or wrong, tell us — the privacy policy of an app you trust should be easy to read, and we'll fix anything that isn't.</p>
 </div>

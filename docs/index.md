@@ -43,10 +43,19 @@ A short list, because the app is in active development and the surface area is c
 
 ## Contact
 
-For beta questions, bug reports, or feedback:
+For beta questions, bug reports, or feedback, write to:
+
+<div class="contact-card">
+  <p class="contact-label">Email</p>
+  <p class="contact-email"><code>califyai.feedback@gmail.com</code></p>
+  <div class="contact-actions">
+    <a class="cta" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=califyai.feedback@gmail.com" target="_blank" rel="noopener">Compose in Gmail</a>
+    <a class="cta cta--secondary" href="mailto:califyai.feedback@gmail.com">Open in mail app</a>
+  </div>
+  <p class="contact-hint">If neither button works (some desktops don't have a mail app configured), copy the address above and paste it into your mail client.</p>
+</div>
 
 <div class="cta-row">
-  <a class="cta" href="mailto:califyai.feedback@gmail.com">Email the team</a>
   <a class="cta cta--secondary" href="{{ '/PRIVACY' | relative_url }}">Read the privacy policy</a>
 </div>
 
