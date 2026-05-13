@@ -65,6 +65,7 @@ export default function SignUpScreen() {
             <TextInput
               style={styles.input}
               placeholder="Email"
+              placeholderTextColor="#9ca3af"
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -74,6 +75,7 @@ export default function SignUpScreen() {
             <TextInput
               style={styles.input}
               placeholder="Password (min 8 chars)"
+              placeholderTextColor="#9ca3af"
               secureTextEntry
               autoComplete="new-password"
               value={password}
@@ -82,6 +84,7 @@ export default function SignUpScreen() {
             <TextInput
               style={styles.input}
               placeholder="Confirm password"
+              placeholderTextColor="#9ca3af"
               secureTextEntry
               autoComplete="new-password"
               value={confirm}
@@ -130,6 +133,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 16,
     backgroundColor: '#f9fafb',
+    // Explicit dark text so iOS dark-mode users don't get white-on-near-
+    // white invisible characters. app.json sets userInterfaceStyle:
+    // 'automatic' which flips TextInput's default text color to white on
+    // dark devices — but our input chrome is fixed light, so the text
+    // must be fixed dark to match.
+    color: '#111827',
   },
   primaryBtn: {
     backgroundColor: '#111827',

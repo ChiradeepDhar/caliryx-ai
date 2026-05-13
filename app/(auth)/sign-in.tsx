@@ -71,6 +71,7 @@ export default function SignInScreen() {
             <TextInput
               style={styles.input}
               placeholder="Email"
+              placeholderTextColor="#9ca3af"
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -80,6 +81,7 @@ export default function SignInScreen() {
             <TextInput
               style={styles.input}
               placeholder="Password"
+              placeholderTextColor="#9ca3af"
               secureTextEntry
               autoComplete="current-password"
               value={password}
@@ -139,6 +141,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 16,
     backgroundColor: '#f9fafb',
+    color: '#111827', // explicit so iOS dark-mode users see text
   },
   primaryBtn: {
     backgroundColor: '#111827',

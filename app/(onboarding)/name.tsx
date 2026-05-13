@@ -64,8 +64,7 @@ export default function OnboardingName() {
 
             <TextInput
               style={styles.input}
-              placeholder="e.g. Priya"
-              placeholderTextColor="#9ca3af"
+              placeholder=""
               value={value}
               onChangeText={setValue}
               maxLength={MAX_LENGTH}

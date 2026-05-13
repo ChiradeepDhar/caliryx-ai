@@ -523,6 +523,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     backgroundColor: '#f9fafb',
     letterSpacing: 2,
+    color: '#111827', // explicit so iOS dark-mode users see what they're typing
     fontWeight: '600',
   },
   modalFooter: {
