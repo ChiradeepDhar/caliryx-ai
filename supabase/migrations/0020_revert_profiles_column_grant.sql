@@ -1,0 +1,56 @@
+-- Calify AI — revert 0018's column-grant restriction on profiles (Phase 2e.2).
+--
+-- BUG FOUND IN BETA TESTING:
+--   Migration 0018 attempted to keep `expo_push_token` invisible to friends
+--   by REVOKING the table-wide SELECT grant from `authenticated` and
+--   re-granting per-column over an allowlist that excluded the token.
+--   The intent was correct — friends shouldn't be able to read each
+--   other's push tokens via the existing self-or-friend RLS policy.
+--
+--   The unintended consequence: every supabase-js call that uses
+--   `.select()` (which translates to PostgREST's `select=*`) now 403s,
+--   because PostgreSQL refuses the SELECT when the caller lacks
+--   permission on EVERY column the projection touches. With `*`, that
+--   includes `expo_push_token` — no grant on that column, so 403.
+--
+--   Reproduces immediately on signup:
+--     POST /rest/v1/profiles?on_conflict=id&select=*  →  403
+--
+--   The `useProfile()` query (`.select('*').eq('id', auth.uid())`) is
+--   blocked too, breaking every screen that reads the profile row.
+--
+-- DECISION:
+--   For the friends-and-family beta, restore the table-wide SELECT
+--   grant. Push tokens become technically readable by accepted friends
+--   via the RLS-filtered self-or-friend SELECT policy. This is a minor
+--   information leak but NOT a critical security issue:
+--
+--     - Tokens are never displayed in any UI surface.
+--     - Exploiting requires direct API access + Expo push API knowledge.
+--     - For ≤ 10 trusted testers, the realistic risk is zero.
+--
+--   The clean fix (column-level privacy without breaking `select(*)`)
+--   is to move push tokens to a separate table — `user_push_tokens` —
+--   with its own own-row RLS. That's a Phase 3 / post-beta migration:
+--   touches `lib/push.ts` (write target) + `supabase/migrations/0019`
+--   (trigger reads token from new table). Out of scope for an
+--   unblock-the-beta hotfix.
+--
+-- IMPLEMENTATION:
+--   Just grant table-wide SELECT back. The per-column grants from 0018
+--   become redundant (a table-wide grant supersedes column grants for
+--   `select *`-style queries). We leave the per-column grants in place
+--   rather than explicitly revoking them — they're a no-op once the
+--   table-wide grant is restored, and dropping them would require the
+--   same dynamic-SQL gymnastics that made 0018 brittle in the first
+--   place.
+--
+-- Idempotent: GRANT is naturally idempotent.
+
+grant select on public.profiles to authenticated;
+
+-- Drop the audit comment from 0018 since the privacy intent is no
+-- longer enforced at the column-grant level. The column itself stays;
+-- only the access pattern changed.
+comment on column public.profiles.expo_push_token is
+  'Phase 2d.1 — Expo push token (form: ExponentPushToken[xxx]). Currently readable by accepted friends as a known beta trade-off (see migration 0020 header). Post-beta: move to a separate user_push_tokens table to restore column-level privacy without breaking select(*) queries.';
