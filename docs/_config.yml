@@ -1,0 +1,44 @@
+# Jekyll configuration for the Calify AI public docs site
+# (hosted on GitHub Pages from this /docs folder).
+#
+# We do NOT use any built-in Jekyll theme — _layouts/default.html
+# is a custom wrapper styled by assets/css/style.css. Keeping it
+# theme-less avoids pulling in unnecessary CSS / JS that we don't need
+# for a small docs site, and means the layout matches the in-app
+# visual identity (slate + indigo + amber) rather than a generic
+# Jekyll theme.
+
+title: Calify AI
+description: AI-powered fitness and calorie tracking, made for India.
+url: "https://chiradeepdhar.github.io"
+baseurl: "/Calify-AI"
+lang: en
+
+# Apply the default layout to every page automatically so individual
+# markdown files don't need to repeat `layout: default` in front matter.
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+# Sensible permalinks: /PRIVACY instead of /PRIVACY.html so the
+# tester invite URL stays stable and clean.
+permalink: pretty
+
+# Files / folders not to publish.
+exclude:
+  - README.md
+  - LICENSE
+  - .gitignore
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+
+# Markdown engine + syntax highlighting (kramdown is the GitHub
+# Pages default; explicit here for clarity).
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+  hard_wrap: false

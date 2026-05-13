@@ -1,11 +1,18 @@
-# Calify AI — Beta Release Runbook
+---
+title: Beta Release Runbook
+description: Internal runbook for cutting and distributing Calify AI beta builds via EAS Build.
+---
 
-> Friends-and-family beta via EAS Build, Android APK distribution.
-> No store accounts required. Total cost: $0.
+# Beta Release Runbook
 
-This is the sequential checklist for cutting a new beta build and
-distributing it to testers. Run through it in order. If a step
-fails, fix and re-run from that step.
+<div class="page-meta">
+  <span class="badge">Internal</span>
+  <span>Friends-and-family Android beta · EAS Build free tier · $0 cost</span>
+</div>
+
+<div class="callout callout--info">
+  <p>This is the sequential checklist for cutting a new beta build and distributing it to testers. Run through it in order. If a step fails, fix and re-run from that step.</p>
+</div>
 
 ---
 

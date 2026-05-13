@@ -1,28 +1,55 @@
 ---
-layout: default
-title: Calify AI
+title: Home
+description: AI-powered fitness and calorie tracking, made for India. Currently in private beta.
 ---
 
-# Calify AI
+<section class="hero">
+  <h1>Calify AI</h1>
+  <p>AI-powered fitness and calorie tracking, designed for the Indian palate and lifestyle. Currently in private beta with a small group of friends-and-family testers.</p>
+  <div class="hero-meta">
+    <span class="badge">Private beta</span>
+    <span class="badge">Android</span>
+    <span class="badge">India-focused</span>
+  </div>
+</section>
 
-AI-powered fitness + calorie tracking app for the Indian market.
+## What this site is
 
-This site hosts public documents for **Calify AI** — a mobile app currently
-in private beta with friends and family.
+A small public-facing home for **Calify AI**'s documents during the beta period — the privacy policy, contact info, and (internal) release notes. The app itself is not downloaded from here; beta access is invite-only.
 
 ## Documents
 
-- 📜 **[Privacy Policy](./PRIVACY)** — what we collect, why, who can see it,
-  and your rights. Required reading before joining the beta.
-- 📦 **[Beta Release Runbook](./BETA_RELEASE)** — internal docs for cutting
-  + distributing beta builds. Mostly for the project team.
+<div class="doc-cards">
+  <a class="doc-card" href="{{ '/PRIVACY' | relative_url }}">
+    <div class="doc-title">📜 Privacy Policy</div>
+    <p class="doc-desc">What we collect, why, who can see it, and your rights. Required reading before joining the beta.</p>
+  </a>
+  <a class="doc-card" href="{{ '/BETA_RELEASE' | relative_url }}">
+    <div class="doc-title">📦 Beta Release Notes</div>
+    <p class="doc-desc">Internal runbook for the project team — how we cut and distribute beta builds.</p>
+  </a>
+</div>
+
+## What Calify AI does
+
+A short list, because the app is in active development and the surface area is changing every few days:
+
+- **Food logging** — search a built-in catalogue (≥ 600 Indian foods + IFCT-2017 nutrition tables + OpenFoodFacts barcode scanning), log servings against breakfast/lunch/dinner/snack.
+- **Workout tracking** — strength (weight × reps × RPE), cardio (duration / distance), saved templates you start in one tap. Detects personal records as you log them.
+- **Body progress** — weight + body-fat + tape measurements, charted over time. Live energy-balance card on the home tab.
+- **Cuisine-aware everything** — North / South / East / West Indian, pan-Indian, international, no-preference. Search results re-rank to match your stated preference.
+- **Fasting protocols** — eating-window banner for 16:8 / 18:6 / 20:4 / OMAD if you opt in.
+- **Friends + posts** — small social graph for sharing PRs and weekly recaps with people you trust.
 
 ## Contact
 
-For beta feedback, bug reports, or questions:
-**califyai.feedback@gmail.com**
+For beta questions, bug reports, or feedback:
+
+<div class="cta-row">
+  <a class="cta" href="mailto:califyai.feedback@gmail.com">Email the team</a>
+  <a class="cta cta--secondary" href="{{ '/PRIVACY' | relative_url }}">Read the privacy policy</a>
+</div>
 
 ---
 
-*Calify AI is in private beta. Public release information will be posted
-here when available.*
+_Calify AI is currently in private beta. Public release information will be posted here when available._
