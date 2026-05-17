@@ -3,6 +3,10 @@ title: Privacy Policy
 description: What we collect, why, who can see it, and your rights as a Calify AI user.
 ---
 
+<div class="callout--info" style="background:#eff6ff;border-left:4px solid #3b82f6;padding:14px 18px;border-radius:8px;margin:0 0 24px;">
+  <strong>📍 This page has moved.</strong> The canonical Privacy Policy is now at <a href="https://calify-ai.vercel.app/PRIVACY/"><strong>calify-ai.vercel.app/PRIVACY/</strong></a>. This GitHub Pages version is a temporary fallback and will be retired shortly.
+</div>
+
 # Privacy Policy
 
 <div class="page-meta">

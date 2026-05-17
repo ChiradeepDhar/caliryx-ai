@@ -3,6 +3,10 @@ title: Terms of Service
 description: The rules for using Calify AI during the beta period. Plain English, India-first, no legalese padding.
 ---
 
+<div class="callout--info" style="background:#eff6ff;border-left:4px solid #3b82f6;padding:14px 18px;border-radius:8px;margin:0 0 24px;">
+  <strong>📍 This page has moved.</strong> The canonical Terms of Service is now at <a href="https://calify-ai.vercel.app/TERMS/"><strong>calify-ai.vercel.app/TERMS/</strong></a>. This GitHub Pages version is a temporary fallback and will be retired shortly.
+</div>
+
 # Terms of Service
 
 <div class="tldr">

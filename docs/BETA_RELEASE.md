@@ -69,16 +69,29 @@ Commit + push.
 
 ### 0.5 Host the privacy policy
 
-Beta testers must be able to read the privacy policy. Easiest free
-hosting:
+**As of 2026-05-17, the privacy policy + terms of service are hosted on the
+Vercel marketing site, not GitHub Pages.** GH Pages instructions below are
+retained for reference only.
 
-1. Push the repo to GitHub (if not already).
-2. Go to repo → Settings → Pages → enable from main branch, `/docs`
-   folder.
-3. Your privacy policy will be at:
-   `https://<your-github-username>.github.io/<repo-name>/PRIVACY`
+Production URLs (send these to testers):
+- Privacy policy: `https://calify-ai.vercel.app/PRIVACY/`
+- Terms of service: `https://calify-ai.vercel.app/TERMS/`
+- Marketing home: `https://calify-ai.vercel.app/`
 
-Note the URL — you'll send it to testers along with the APK link.
+The marketing site lives on the `marketing-site-refresh` branch under the
+`marketing/` folder (Next.js 15 + Tailwind + framer-motion). Pages are
+defined under `marketing/app/PRIVACY/` and `marketing/app/TERMS/`.
+
+To redeploy after edits:
+
+```
+cd marketing
+npx vercel@latest --prod
+npx vercel@latest alias set <new-deployment-url> calify-ai.vercel.app
+```
+
+> Old GH Pages path (deprecated, dies once repo goes private):
+> `https://<your-github-username>.github.io/<repo-name>/PRIVACY`
 
 ### 0.6 Apply all pending Supabase migrations
 

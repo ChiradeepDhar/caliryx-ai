@@ -3,6 +3,10 @@ title: Home
 description: AI-powered fitness and calorie tracking, made for India. Currently in private beta.
 ---
 
+<div class="callout--info" style="background:#eff6ff;border-left:4px solid #3b82f6;padding:14px 18px;border-radius:8px;margin:0 0 24px;">
+  <strong>📍 This site has moved.</strong> The Calify AI marketing site, privacy policy, and terms of service are now hosted at <a href="https://calify-ai.vercel.app/"><strong>calify-ai.vercel.app</strong></a>. This GitHub Pages version is a temporary fallback and will be retired shortly.
+</div>
+
 <section class="hero">
   <h1>Calify AI</h1>
   <p>AI-powered fitness and calorie tracking, designed for the Indian palate and lifestyle. Currently in private beta with a small group of friends-and-family testers.</p>
