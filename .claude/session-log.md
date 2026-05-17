@@ -44,10 +44,17 @@ _See `.claude/context-hints.md` for full file lists per area._
 | Fasting / eating window| ✅ shipped (Pillar 4)   | lib/fitness/fasting.ts, components/fasting-window-card.tsx, supabase/migrations/0011_*.sql |
 | Workout templates      | ✅ shipped (Phase 2b.6 B)| app/template/, components/templates-rail.tsx, lib/templates.ts, lib/stores/template-draft.ts, supabase/migrations/0013_*.sql |
 | Push notifications     | 🟡 partial (Phase 2d.1) | expo-notifications installed; lib/push.ts + lib/auth.tsx token registration; supabase/migrations/0018 + 0019 (friend-request trigger via pg_net). post-like + comment triggers + Sunday recap scheduled push pending. NATIVE REBUILD required — Expo Go can't load expo-notifications. |
-| Beta release flow      | ✅ ready (Phase 2e.1)   | eas.json (preview profile = Android APK), app.json (runtimeVersion + feedbackEmail extra), app/(tabs)/profile.tsx (Send feedback entry), docs/PRIVACY.md, docs/BETA_RELEASE.md runbook. User-side: eas init + supabase db push + eas build --profile preview --platform android. $0 cost. |
+| Beta release flow      | ✅ ready (Phase 2e.1)   | eas.json (preview profile = Android APK), app.json (runtimeVersion + feedbackEmail extra), app/(tabs)/profile.tsx (Send feedback entry), BETA_RELEASE.md runbook (moved from docs/ to root in 2e.4). User-side: eas init + supabase db push + eas build --profile preview --platform android. $0 cost. |
+| Beta hotfix + auth harden | ✅ shipped (Phase 2e.2) | lib/auth.tsx (8s timeout + try/catch + getUser() stale-JWT validation), supabase/migrations/0020_revert_profiles_column_grant.sql, app/(auth)/{sign-in,sign-up}.tsx + app/(tabs)/profile.tsx (TextInput color fixes), app/(onboarding)/name.tsx (placeholder removed) |
+| Marketing site (Vercel) | ✅ shipped (Phase 2e.3) | marketing/ (Next.js 15 + Tailwind + framer-motion app). app/page.tsx (3D hero + features + CTA), app/{PRIVACY,TERMS,beta}/page.tsx, vercel.json (security headers A grade + CSP + redirects), public/.well-known/security.txt (RFC 9116). Lives on `marketing-site-refresh` branch; deploys to calify-ai.vercel.app |
+| GH Pages retired       | ✅ done (Phase 2e.4)    | docs/ folder deleted (1268 lines), BETA_RELEASE.md moved to repo root, repo made private, GH Pages source set to None. All canonical URLs migrated to calify-ai.vercel.app |
+| Beta request form      | ✅ shipped (Phase 2e.5) | marketing/app/beta/page.tsx + components/{BetaRequestForm,BetaPageReveal}.tsx + app/api/beta/{request,approve,reject}/route.ts + lib/{supabase-admin,email,tokens,validation,rate-limit}.ts + supabase/migrations/0021_beta_requests.sql. Brevo SMTP. Form → magic-link approval → automated welcome email with APK link |
+| Sentry crash reporting | ✅ shipped (Phase 2e.6) | lib/sentry.ts (initSentry / captureError / setUserContext / wrapRoot), app/_layout.tsx (init at module load + wrapRoot), lib/auth.tsx (user context on session change), app.json (@sentry/react-native/expo plugin with org/project), .env.example (DSN). Source maps auto-upload via SENTRY_AUTH_TOKEN in EAS preview env |
+| AI plate-scan          | ✅ shipped (Phase 2f.1) | supabase/migrations/0022_scan_usage.sql (scan_usage + subscriptions + scan_events + record_scan RPC), supabase/functions/scan-plate/index.ts (Gemini 2.0 Flash edge function), lib/plate-scan.ts, components/scan-loading-animation.tsx (Reanimated pulsing ring + scanline), app/food/plate-scan.tsx (3-phase capture/analyse/review), app/(tabs)/nutrition.tsx (mint CTA at top). 2 free scans/month/user. Fits Gemini free tier (1500/day) up to ~750 DAU |
+| Gated APK distribution | ✅ shipped (Phase 2f.2) | supabase/migrations/0023_apk_download_tokens.sql (apk_download_token + revoked_at + apk_downloads audit), marketing/app/api/apk/download/route.ts (gated 302 / 410-on-revoke), marketing/app/api/beta/revoke-access/route.ts (admin magic link), marketing/lib/tokens.ts (signRevokeToken + generateApkDownloadToken), marketing/lib/email.ts (sendAdminApprovalConfirmation with red revoke button + SQL fallback). Per-tester unique URL, revocable at any time from admin inbox |
 | Sunday recap push      | ❌ planned              | — (recap UI shipped; depends on 2d.1 expo-notifications foundation now installed) |
 | Voice quick-add        | ❌ planned (stretch)    | — |
-| Plate-photo AI         | ❌ deferred             | — |
+| Razorpay subscription  | ❌ planned (Phase 2g.1) | — (paywall placeholder Alert in app/food/plate-scan.tsx; architecture documented; not built) |
 | Custom plan generator  | ❌ deferred             | — |
 | Workout PR/1RM tracker | ❌ deferred             | — |
 | Social — friend system | ✅ shipped (Phase 2c.1) | lib/social.ts, app/social/{_layout,index}.tsx, supabase/migrations/0015_friend_search.sql, app/(tabs)/profile.tsx (Friends entry), app/_layout.tsx (modal route) |
@@ -217,3 +224,165 @@ _See `.claude/context-hints.md` for full file lists per area._
 **Blockers:** Carried: Sentry wiring (still deferred — can bundle into a future native-rebuild commit if crashes from beta testers justify it). Native rebuild required for push notifications to work (Phase 2d.1) — happens automatically when EAS preview build runs. Beta-tester feedback may surface new bugs that need fixing before the next iteration.
 
 **Next:** User-side flow above to cut the first APK and distribute to 2-3 trusted testers. We hold off on more feature commits until that round of feedback comes back — the goal is to validate the existing 25+ phases of work in real users' hands before adding more surface area. Beta-feedback driven iteration loop: (a) testers send mailto feedback; (b) we triage by app-version + device + user id; (c) fixes go in a new commit; (d) `eas build` again; (e) redistribute. Once friends-and-family beta is stable, candidates: (i) Enrol in Apple Developer for iOS TestFlight expansion; (ii) Phase 2d.2/2d.3 (more push triggers); (iii) Sentry wiring if crashes warrant it; (iv) Custom plan generator (Phase 3 LLM work — Anthropic SDK install + prompt engineering) as the next major feature.
+
+---
+
+## Checkpoint — 2026-05-18 (Session 27-29: Phases 2e.2 → 2f.2 — beta hardening, marketing site on Vercel, GH Pages retirement, Sentry, AI plate-scan, gated APK distribution)
+
+**Done:** Six-phase mega-session triggered by first real testers hitting the v1.0 beta. Every commit either unblocks a tester, hardens security, or ships a major user-facing capability. Tracked separately below; commits land on `main` (mobile + DB) and `marketing-site-refresh` (Next.js marketing app on Vercel).
+
+### Phase 2e.2 — Beta hotfix (auth + signup blockers)
+
+**Auth init hardening (`lib/auth.tsx`):** Added 8-second hard timeout via `setTimeout` so `AuthGate` always routes the user SOMEWHERE within 8s of cold start, even when Supabase Auth's network round-trip is hosed. Wrapped entire async init in try/catch with `finally { setLoading(false) }` so a rejected promise can never leave the spinner stuck. Added `supabase.auth.getUser()` validation after `getSession()` — if the cached JWT in SecureStore references a deleted `auth.users` row, force `signOut({scope:'local'})` so AuthGate routes back to sign-in (tester case: account got nuked in the dashboard but the device kept the JWT, every subsequent API call 403'd with cryptic errors).
+
+**Signup blockers fixed:**
+- **Migration 0020_revert_profiles_column_grant.sql** — reverts the column-grant revoke from 0018. The per-column grant approach broke every `select('*')` PostgREST query because Postgres returns 403 when the caller lacks privileges on ANY column in the projection. Signup was 403'ing on the profiles upsert. Accepted trade-off: friends can technically read each other's `expo_push_token` via joins. Acceptable for beta; post-beta TODO is a separate `user_push_tokens` table for clean column-level privacy.
+- **TextInput visibility (`app/(auth)/sign-up.tsx`, `sign-in.tsx`, `app/(tabs)/profile.tsx`):** added explicit `color: '#111827'` + `placeholderTextColor="#9ca3af"` on every input. Default RN TextInput rendered text white on devices with `userInterfaceStyle: 'automatic'` + system dark mode, making form characters invisible during signup.
+- **Onboarding placeholder removed (`app/(onboarding)/name.tsx`):** "e.g. Priya" placeholder cleared (user request).
+
+### Phase 2e.3 — Marketing site on Vercel (calify-ai.vercel.app)
+
+**Branch:** `marketing-site-refresh`. Full Next.js 15 + Tailwind + framer-motion app. Initial scaffold done by another agent (codex) in earlier commits; this session added the polish + the beta-request flow + the gated APK download.
+
+**Privacy + Terms migration off GH Pages:** Created `marketing/app/PRIVACY/page.tsx` (rich animated legal page with scroll-progress bar, IntersectionObserver-based active-TOC highlight, framer-motion section reveals, callout/quick-fact/contact-card components) and `marketing/app/TERMS/page.tsx` (~520 lines, India-jurisdiction, ₹1,000 liability cap, DPDP-aware, beta caveats, not-medical-advice disclaimers, eating-disorder content prohibition, acceptable-use clauses). Both share `marketing/app/docs.css` (~250 added lines of `.docs-*` classes — generic naming so future legal pages can reuse).
+
+**Security headers via `marketing/vercel.json`:** HSTS preload (max-age 2 years), X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy strict-origin-when-cross-origin, locked-down CSP (`default-src 'self'; connect-src 'self' https://*.supabase.co https://*.vercel-insights.com; frame-ancestors 'none'; ...`), Permissions-Policy disabling camera/mic/geo/payment/USB/motion sensors, COOP + CORP same-origin. Cache-Control immutable on `/_next/static/(.*)`. Lowercase `/privacy` + `/terms` redirect 301 to canonical uppercase routes; legacy `/Calify-AI/PRIVACY/*` GH Pages paths redirect too. **securityheaders.com grade went from F (only Vercel defaults) → A** (capped at A only because of `unsafe-inline` + `unsafe-eval` which Next.js + framer-motion require for hydration).
+
+**`.well-known/security.txt` (RFC 9116):** Contact email + GitHub security advisory URL, 1-year expiry, canonical URL, link to acceptable-use section of TERMS.
+
+**Marketing home (`marketing/app/page.tsx`):** Updated header nav + footer to link to Privacy + Terms. Hero "Request beta access" CTA changed from `mailto:` to `/beta/`. Footer got brand block + tagline + © year (auto via `new Date().getFullYear()`).
+
+### Phase 2e.4 — Retire GitHub Pages, make repo private
+
+**`docs/` folder deletion:** `git rm -r docs/` removed Jekyll site (config, layouts, assets, the Privacy + Terms + index markdown files). `docs/BETA_RELEASE.md` moved to repo root via `git mv` so the internal runbook survives. 1,268 lines deleted in one commit, 7 files removed. GH Pages-served URLs now 404.
+
+**Migration cleanup before deletion:** `docs/_config.yml` canonical URL changed from `chiradeepdhar.github.io` → `calify-ai.vercel.app`; `docs/PRIVACY.md`, `TERMS.md`, `index.md` got blue "📍 This page has moved" banners pointing to Vercel; `docs/BETA_RELEASE.md` updated with Vercel URLs as production + CLI redeploy snippet.
+
+**Repo → private:** User action — GitHub Settings → Danger Zone → Make private. GH Pages source set to "None" earlier kills Pages serving cleanly.
+
+**Vercel reconnect:** After making repo private, user reconnected GitHub OAuth so Vercel can see the now-private repo. Per-deploy auto-trigger restored.
+
+### Phase 2e.5 — Beta request form on marketing site
+
+**End-to-end form → admin approval → automated APK email flow.**
+
+**New migration 0021_beta_requests.sql:** `beta_requests` table (id, email, name, reason, phone, status enum pending/approved/rejected, approval_token, ip_address, user_agent, lifecycle timestamps). 3 indexes ((email, created_at desc) for dedupe; (status, created_at desc) for triage; unique on approval_token). RLS denies ALL anon + authenticated (`using (false)` for silent reject — less informative for attackers).
+
+**Backend (marketing site, Next.js API routes):**
+- `marketing/lib/supabase-admin.ts` — `import 'server-only'` guarded service-role client.
+- `marketing/lib/email.ts` — Brevo SMTP via nodemailer. 3 templates with shared `shell()` helper: brand header (4px mint→green→teal gradient bar + hosted logo + wordmark + "PRIVATE BETA · INDIA" eyebrow), reusable pill/heading/paragraph/button/divider helpers, dark-mode CSS via `prefers-color-scheme`, table-in-table-in-table layout for Outlook 2007-2019 compatibility, 600px width cap. **sendRequestConfirmation** (terse "got it, reviewed within 48h"), **sendAdminNotification** (profile card for requester, italicised reason quote with mint left-border, two-button approve/reject row, audit metadata footer with IP + UA), **sendApprovalEmail** (the user's first real impression — pill "Welcome aboard", dark gradient hero CTA card with build version + green download button, 5-feature highlights grid with emoji icons, amber-callout beta caveats, two-channel feedback ask, personal sign-off).
+- `marketing/lib/tokens.ts` — HMAC-SHA256-signed approval tokens (14-day TTL, constant-time verify, `type` field prevents cross-namespace use).
+- `marketing/lib/validation.ts` — `betaRequestSchema` (email RFC + lowercase, name 1-80, reason optional max 500, phone optional max 20, honeypot field `website` must be empty, agreed checkbox must be true).
+- `marketing/lib/rate-limit.ts` — in-memory per-process limiter (5 req/IP/hour, 2 req/email/hour).
+- `marketing/app/api/beta/request/route.ts` — POST handler: validates Zod schema → honeypot drop → IP+email rate limit → 24h dedupe via Supabase lookup → insert row with placeholder approval_token → re-sign actual token → Brevo emails (user confirmation + admin notification with magic links) in parallel via Promise.allSettled.
+- `marketing/app/api/beta/approve/route.ts` & `reject/route.ts` — GET handlers for magic-link clicks. Verify HMAC, branch on existing status, mutate atomically, render server-side success/error HTML pages.
+
+**Frontend:**
+- `marketing/app/beta/page.tsx` — dedicated `/beta` landing page with hero, 2 fact cards (Android-only, ≤48hr review — dropped the "limited slots" fact per design feedback), the form, and a fineprint section. Wrapped in `BetaPageReveal` client component for the page-mount fade-up animation.
+- `marketing/components/BetaPageReveal.tsx` — small client island so `app/beta/page.tsx` stays a server component (better SEO, smaller hydration bundle).
+- `marketing/components/BetaRequestForm.tsx` — client form with framer-motion staggered entrance (0.06s per field), focus animations (1px lift + 4px mint glow ring), submit button with gradient inner + green-gradient halo glow (intensifies on hover), animated success state (mint-gradient checkmark circle scaling in from 0 with -45° rotation, cascade-in copy). NO placeholders (labels above carry meaning; placeholder text fights screen readers and looks cheap on hover). Honeypot field absolutely-positioned off-screen. Inline error states per field. ScanError discriminated union for typed UI error handling.
+- `marketing/app/page.tsx` — homepage hero CTA updated to point at `/beta/`.
+- `marketing/app/globals.css` — ~250 lines of `.beta-*` styles. Glass-card aesthetic on the form + facts (backdrop-blur, semi-transparent white, mint-tinted thin border), gradient-text "beta access" in the headline (mint→green→teal), subtle radial-gradient mesh background, dark-form-submit pill with halo glow, animated checkmark circle.
+
+**Dropped during iteration:** placeholders, "limited slots" fact, "WhatsApp ok" phone hint, "Approved testers get the APK link by reply within 48h" footer shield note — all per user feedback rounds.
+
+**`next.config.mjs` changes for the dynamic build:** Removed `output: 'export'` (kept behind `GITHUB_PAGES=true` flag for failover). Dropped `distDir: '.next-calify'` override entirely — Vercel auto-detects default `.next/`, the override was confusing the platform's routes-manifest lookup. Two separate commits to debug the build pipeline (commits `cb7d507`, `38c98cb`, `fb4cbb2`).
+
+### Phase 2e.6 — Sentry wiring
+
+**Foundation (no-op when DSN missing):**
+- `lib/sentry.ts` — thin wrapper around `@sentry/react-native` exposing `initSentry()`, `captureError()`, `setUserContext()`, `clearUserContext()`, `wrapRoot()`. Privacy-first: only the Supabase user id is sent (never email or profile fields). Drops "Network request failed" events at `beforeSend` so offline users don't pollute the quota. No-ops gracefully when `EXPO_PUBLIC_SENTRY_DSN` env is unset — dev builds without Sentry config behave unchanged.
+- `app/_layout.tsx` — `initSentry()` at module load (before React renders so we catch crashes in providers' init). `RootLayout` wrapped with `wrapRoot()` for navigation + touch event auto-instrumentation. ErrorBoundary's `onCaptureError` hook now points at `captureError`.
+- `lib/auth.tsx` — `useEffect` watching `session?.user?.id` calls `setUserContext` on sign-in, `clearUserContext` on sign-out.
+- `app.json` — Sentry config plugin registered with `organization: "chiradeep-dhar"`, `project: "react-native"` (Sentry auto-generated the slug from the platform name during onboarding; user opted to keep that rather than rename).
+- `.env.example` — documents `EXPO_PUBLIC_SENTRY_DSN`.
+
+**Build pipeline debugging:** Three commits fixing successive build failures: `9a8a8c6` (provide org/project to plugin), `676350b` (use actual Sentry slug `react-native` not `calify-ai`). User-side `SENTRY_AUTH_TOKEN` (org-level "EAS Build Source Maps" token with `org:ci` scope) added to EAS preview env so source maps auto-upload during native builds. Final APK build `6ef89968-...` ships source maps that resolve minified function names back to `Profile.useEffect` etc.
+
+### Phase 2f.1 — AI plate-photo nutrition estimation
+
+**Major new feature.** Tap "📸 Scan your plate" on the Nutrition tab → take a photo → Gemini 2.0 Flash identifies foods + estimates portions → review + edit → bulk-log to `food_logs`.
+
+**Migration 0022_scan_usage.sql:** 3 new tables. `scan_usage` (per-user counter, monthly rollover via `record_scan()` RPC, 2 free scans / calendar month). `subscriptions` skeleton (Razorpay-shaped, empty until Phase 2g.1). `scan_events` audit log (one row per request, 90-day retention). `record_scan()` SECURITY DEFINER RPC handles atomic counter increment with period rollover; EXECUTE revoked from all roles except service.
+
+**`supabase/functions/scan-plate/index.ts` (~290 lines):** Deno edge function. Verifies JWT manually (`--no-verify-jwt` deploy flag), per-IP rate limit (5 req/min), checks subscription OR free quota, calls Gemini `gemini-2.0-flash` with image inline + structured prompt (India-focused, IFCT-2017 values for Indian foods, USDA for global), forces JSON via `response_mime_type: 'application/json'` + `temperature: 0.2`. Atomic increment via RPC. Logs success/failure to `scan_events`. Returns typed error codes: PAYWALL (402), RATE_LIMITED (429), IMAGE_TOO_LARGE (413), AI_UNAVAILABLE (503).
+
+**Cost math:** Gemini Flash free tier = 1,500 req/day. At 100 users × 2 scans/day = 200 req/day → 6.7x headroom. At 750 active users hits the cap; ~$0.001/req beyond ≈ $15/month per 1,000 additional users.
+
+**Mobile UI:**
+- `lib/plate-scan.ts` — `useScanPlate` React Query mutation, typed `ScanError` discriminated union, `logScanResults` helper that upserts `foods` rows (source='custom', source_id='ai:<slug>') and inserts `food_logs` rows (servings=1, log_date today, meal-type user-selected). Per-portion nutrition stored directly on the foods row with `serving_size_g = portion_g`.
+- `components/scan-loading-animation.tsx` — full-screen overlay during AI round-trip. Pulsing mint ring around photo thumbnail (Reanimated scale 1 ↔ 1.08), sweeping mint scanline (translateY animation), rotating status text every 1.4s ("Looking..." → "Identifying..." → "Estimating..." → "Calculating..."). GPU-driven transforms only — 60fps on low-end Android.
+- `app/food/plate-scan.tsx` (~500 lines) — three-phase screen (capture → analysing → review). Camera + library entry via expo-image-picker. Inline-editable nutrition per detected item. Auto meal-type guess from hour of day. Bulk-save CTA. Paywall placeholder Alert when 402 returned (will be replaced by Razorpay flow in Phase 2g.1).
+- `app/food/_layout.tsx` — registered `plate-scan` route.
+- `app/(tabs)/nutrition.tsx` — mint-accented CTA card at the very top of the Nutrition tab as the most visible action.
+
+**User-side setup:** `supabase db push`, get Gemini API key from aistudio.google.com (free), `supabase secrets set GEMINI_API_KEY=...`, `supabase functions deploy scan-plate --no-verify-jwt`, then `eas build --profile preview --platform android`.
+
+### Phase 2f.2 — Gated APK distribution + revoke flow
+
+**Tightens the post-approval distribution.** Approved testers no longer get the raw EAS APK URL; they get a per-tester gated URL the maintainer can revoke.
+
+**Migration 0023_apk_download_tokens.sql:** Adds `apk_download_token` (unique, nullable) + `revoked_at` columns to `beta_requests`. Status enum gains `'revoked'`. New `apk_downloads` audit table (request_id + IP + UA + status_code + timestamp; service-role only via deny-all RLS).
+
+**`marketing/lib/tokens.ts` extended:** `signRevokeToken()` / `verifyRevokeToken()` (separate namespace from approval — different TTL 90 days vs 14 days, different `type` field in payload to prevent cross-use). `generateApkDownloadToken()` = `randomBytes(32).toString('hex')` (64 hex chars, unguessable; verified by store-and-compare not HMAC since lookup IS the verification).
+
+**`marketing/app/api/apk/download/route.ts`:** Gated download endpoint. Validates token shape (regex), looks up the row, branches on status (approved → 302 to EAS APK URL with `Cache-Control: no-store`; revoked → 410 Gone page; anything else → 404). Each click logged to `apk_downloads` fire-and-forget.
+
+**`marketing/app/api/beta/revoke-access/route.ts`:** Admin magic-link endpoint (separate from `/api/beta/reject` because reject = before approval, revoke = after). Verifies HMAC revoke token, sets `status='revoked'` + `revoked_at=now()` + `apk_download_token=NULL` (belt-and-braces — even a re-used old gated link 410s).
+
+**`marketing/lib/email.ts` new template:** `sendAdminApprovalConfirmation()` — sent to maintainer AFTER each approval. Big red "🚫 Revoke X's access" button + 90-day-valid revoke URL. Amber callout surfaces the limitation: revocation invalidates the gated URL but NOT the underlying EAS URL. Manual-SQL fallback at the bottom with the exact `UPDATE` statement for emergency Supabase-editor revocation.
+
+**`marketing/app/api/beta/approve/route.ts` updated:** Now generates download token + saves to row, sends tester their welcome email with the GATED URL (not raw EAS), and emails the admin a confirmation with the revoke link. Parallel via Promise.allSettled; welcome-email failure surfaces an error to the maintainer; admin-confirmation failure logs but doesn't fail the flow.
+
+**Files touched this multi-session:**
+
+*New migrations:* `0020_revert_profiles_column_grant.sql`, `0021_beta_requests.sql`, `0022_scan_usage.sql`, `0023_apk_download_tokens.sql`.
+
+*Mobile (`main` branch):* `lib/sentry.ts`, `lib/plate-scan.ts`, `components/scan-loading-animation.tsx`, `app/food/plate-scan.tsx`, `app/food/_layout.tsx` (+route), `app/(tabs)/nutrition.tsx` (+scan CTA), `lib/auth.tsx` (timeout + stale-JWT + Sentry user context), `app/_layout.tsx` (Sentry wrap), `app.json` (v1.0.1 + Sentry plugin), `assets/images/calify-logo.png` (new logo wired into icon/splash/favicon), `app/(auth)/{sign-in,sign-up}.tsx` (input color fix), `app/(onboarding)/name.tsx` (placeholder removed), `app/(tabs)/profile.tsx` (input color + Send feedback entry), `.env.example` (Sentry DSN), `package.json` (+@sentry/react-native ~7.2). Plus `supabase/functions/scan-plate/index.ts` (Deno edge function).
+
+*Marketing (`marketing-site-refresh` branch):* full Next.js app under `marketing/` with `app/page.tsx`, `app/layout.tsx`, `app/HeroExperience3D.tsx`, `app/PRIVACY/page.tsx`, `app/TERMS/page.tsx`, `app/beta/page.tsx`, `app/api/beta/{request,approve,reject,revoke-access}/route.ts`, `app/api/apk/download/route.ts`, `components/BetaRequestForm.tsx`, `components/BetaPageReveal.tsx`, `lib/{supabase-admin,email,tokens,validation,rate-limit}.ts`, `vercel.json`, `public/.well-known/security.txt`, `public/CalifyAI-logo.png.png`, `docs.css`, `globals.css` (~500 added lines for /beta + emails). Updated `next.config.mjs` (dropped static export + distDir override).
+
+*Docs/repo hygiene:* `BETA_RELEASE.md` moved to root, `docs/` folder deleted, `SECURITY.md` extended with abuse playbook + recommended Supabase rate limits + spend-alert checklist, `.github/workflows/security-audit.yml` (NEW — weekly Monday npm audit + gitleaks scan, non-blocking).
+
+**Decisions:**
+- **Revoke namespace separation in tokens.ts** — different TTL (90d vs 14d) + `type` field prevents cross-use.
+- **Random tokens for downloads, HMAC for revoke/approve** — downloads need server-side lookup anyway (status check), so the DB query IS the verification; admin magic links benefit from HMAC because no DB call is needed to validate the signature (cheaper, and prevents the row id from being a guessable side-channel).
+- **Gated download redirects to EAS rather than proxying file bytes** — Vercel free-tier bandwidth would tank if we proxied 30MB APKs at scale; redirect is fine for friends-and-family. Documented trade-off inline.
+- **Revoke does NOT rotate the underlying EAS URL** — surfaced as a caveat in the admin email; full revocation requires rebuild + redistribute. Acceptable for beta.
+- **`sendAdminApprovalConfirmation` sent on every approval** — gives the maintainer a permanent inbox record of the revoke link, no admin dashboard needed.
+- **Gemini Flash over GPT-4o-mini** — cheaper per request, generous free tier, India region. Higher rate limits at the cost of slightly looser portion estimates (acceptable for nutritional triage, not for medical use).
+- **2 free scans/month not per-day** — monthly cap encourages testers to use scans on real meals rather than burning them on novelty tests.
+- **Auto-detect mime type from ImagePicker, normalise `image/jpg` to `image/jpeg`** — some Android devices report the wrong MIME; Gemini rejects unknown types.
+- **Vercel "Production Branch = marketing-site-refresh"** — couldn't find the setting in newer Vercel UI; user-side workaround is per-deploy via `npx vercel --prod` from repo root.
+- **Marketing site Privacy + Terms duplicate the docs/ markdown content** — once docs/ is retired the marketing pages are canonical; managing two copies briefly is acceptable.
+
+**Bugs fixed:**
+- 8s auth-init infinite spinner (testers on slow networks)
+- 23503 FK violation on profile upsert from stale JWT after `auth.users` row deletion
+- 403 on profiles select(*) caused by 0018 column-grant (reverted in 0020)
+- Invisible signup input text (TextInput color defaults to white on automatic theme)
+- Google sign-in `invalid_request` — SHA-1 mismatch between EAS keystore + Google Cloud (added correct SHA-1 to Android OAuth client)
+- Vercel build "no Next.js detected" — Root Directory was not `marketing` after git reconnect
+- Vercel build "routes-manifest.json not found" — `distDir: .next-calify` confused Vercel's auto-detect, removed
+- Vercel build "OAuth client does not exist" (transient Google Cloud cache during testing — resolved on retry)
+- Sentry build failures (auth token, project slug `react-native` not `calify-ai`)
+- `vercel.json` ignored — non-standard `_comment_*` keys broke schema validation
+- `calify-ai.vercel.app` not auto-updating after CLI deploys — domain wasn't in Settings → Domains as Production environment; one-time fix made it auto-follow
+- gh CLI install requires new terminal for PATH refresh
+- TypeScript bridge between Sentry.wrap's `Record<string, unknown>` and our generic root component (cast through unknown)
+
+**Verification status:** All commits pass `tsc --noEmit` and `npm run lint` clean. User-side actions outstanding:
+- `supabase db push` (applies 0020 + 0021 + 0022 + 0023)
+- `supabase functions deploy scan-plate --no-verify-jwt` + `supabase secrets set GEMINI_API_KEY=...`
+- 9 env vars in Vercel for marketing site (already done by user for the beta-form flow; APK_DOWNLOAD_URL needs refresh whenever a new APK ships)
+- Vercel "Ignored Build Step" config to stop main-branch builds erroring
+- New EAS preview build to ship plate-scan + Sentry source maps to testers
+
+**Blockers / open items:**
+- Google sign-in currently broken (`invalid_client` error — likely Android OAuth client deleted or re-created with new ID). User deferred to later.
+- Phase 2g.1 — Razorpay subscription + paywall to replace the "Free scan quota exhausted" Alert in `app/food/plate-scan.tsx`. Architecture documented; not built.
+- Sunday recap scheduled push still pending.
+- Brevo SMTP key + Google OAuth Web client secret rotation (visible in old screenshots; low-risk hygiene).
+
+**Next:** Resume Google sign-in fix (highest-impact unblock for testers). Then either (a) Phase 2g.1 Razorpay subscription, (b) onboarding polish (Cal AI / Healthify-style transitions), or (c) Plate-scan field testing + tuning the Gemini prompt based on Indian-food accuracy.
+
