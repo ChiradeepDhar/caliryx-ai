@@ -65,7 +65,14 @@
           "color": "#111827"
         }
       ],
-      "@sentry/react-native"
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "chiradeep-dhar",
+          "project": "calify-ai"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,
