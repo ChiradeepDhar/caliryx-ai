@@ -92,3 +92,6 @@ supabase/.branches/
 # ---- Legacy scaffold leftovers ----
 app-example/
 .claude/worktrees/
+
+.vercel
+.env*.local

@@ -4,6 +4,7 @@ import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 
 import { configurePushHandler, registerPushToken } from '@/lib/push';
+import { clearUserContext, setUserContext } from '@/lib/sentry';
 import { supabase } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -169,6 +170,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const userId = session?.user?.id;
     if (!userId) return;
     registerPushToken(supabase, userId);
+  }, [session?.user?.id]);
+
+  // Tag the current user on every Sentry event so crashes can be
+  // correlated per-account. Only the Supabase user id is sent — no
+  // email, no display name, no profile fields (see lib/sentry.ts for
+  // the privacy rationale). Cleared on sign-out so post-logout crashes
+  // are not mis-attributed to the previous account.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (userId) {
+      setUserContext(userId);
+    } else {
+      clearUserContext();
+    }
   }, [session?.user?.id]);
 
   const value = useMemo<AuthContextValue>(

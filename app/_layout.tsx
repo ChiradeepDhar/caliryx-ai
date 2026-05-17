@@ -9,7 +9,15 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { isOnboarded, useProfile } from '@/lib/profile';
 import { QueryProvider } from '@/lib/query';
+import { captureError, initSentry, wrapRoot } from '@/lib/sentry';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+
+// Initialise Sentry at module load — before any React component renders.
+// Wiring it later means we miss crashes that happen during early
+// providers (AuthProvider's initial getSession(), QueryProvider's
+// hydration). No-op if EXPO_PUBLIC_SENTRY_DSN is unset, so dev builds
+// without a Sentry project keep working unchanged.
+initSentry();
 
 function AuthGate() {
   const { session, loading: authLoading } = useAuth();
@@ -114,15 +122,18 @@ function AuthGate() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const colorScheme = useColorScheme();
 
   // ErrorBoundary is the OUTERMOST wrapper so it can catch errors thrown
   // from any provider below — including AuthProvider's initial session fetch
   // or QueryProvider's hydration. A boundary inside the providers would miss
   // those and leave the user with a white screen.
+  //
+  // onCaptureError forwards anything the boundary intercepts to Sentry. The
+  // wrapper handles the no-DSN case so this stays correct in dev too.
   return (
-    <ErrorBoundary>
+    <ErrorBoundary onCaptureError={captureError}>
       <QueryProvider>
         <AuthProvider>
           <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
@@ -134,3 +145,9 @@ export default function RootLayout() {
     </ErrorBoundary>
   );
 }
+
+// Sentry.wrap() instruments touch events + navigation transitions for
+// the entire app. wrapRoot is a no-op when DSN is missing, so this stays
+// safe in dev builds. Export the wrapped component as the default so
+// Expo Router picks it up as the root.
+export default wrapRoot(RootLayout);
