@@ -110,6 +110,23 @@ export default function NutritionScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.h1}>Today</Text>
 
+        {/* AI plate-scan CTA (Phase 2f.1). Most visible action on the tab
+            because that's the value-add we want users to discover and
+            adopt during the beta. Free-tier UX hint sits below. */}
+        <Pressable
+          onPress={() => router.push('/food/plate-scan')}
+          style={styles.scanCta}
+        >
+          <View style={styles.scanCtaIcon}>
+            <Text style={styles.scanCtaIconEmoji}>📸</Text>
+          </View>
+          <View style={styles.scanCtaText}>
+            <Text style={styles.scanCtaTitle}>Scan your plate</Text>
+            <Text style={styles.scanCtaSubtitle}>AI estimates calories instantly · 2 free / month</Text>
+          </View>
+          <Text style={styles.scanCtaArrow}>›</Text>
+        </Pressable>
+
         {/* Streak first — it's the retention hook. Only renders if the user
             has a non-zero streak; otherwise empty-state prompt appears. */}
         <StreakBadge logs={rangeLogs} />
@@ -521,4 +538,42 @@ const styles = StyleSheet.create({
   },
   addBtnText: { color: '#111827', fontWeight: '700', fontSize: 14 },
   empty: { paddingVertical: 40, alignItems: 'center' },
+
+  // AI plate-scan CTA (Phase 2f.1). Mint-accent gradient-ish background,
+  // photo emoji on the left, arrow on the right — telegraphs "tap me" by
+  // pure layout convention. Spans full width by default.
+  scanCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#10b981',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    shadowColor: '#10b981',
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  scanCtaIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scanCtaIconEmoji: { fontSize: 22 },
+  scanCtaText: { flex: 1 },
+  scanCtaTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0d1f1c',
+    marginBottom: 2,
+  },
+  scanCtaSubtitle: { fontSize: 12, color: '#087c61', fontWeight: '500' },
+  scanCtaArrow: { fontSize: 28, color: '#087c61', fontWeight: '300' },
 });

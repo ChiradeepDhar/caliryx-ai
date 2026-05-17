@@ -13,6 +13,9 @@ export default function FoodLayout() {
       <Stack.Screen name="log" />
       <Stack.Screen name="custom" />
       <Stack.Screen name="scan" options={{ animation: 'fade' }} />
+      {/* AI plate-photo scanner — Phase 2f.1. Camera flow, edge-function
+          call to Gemini Flash, editable review, bulk log. */}
+      <Stack.Screen name="plate-scan" options={{ animation: 'fade' }} />
     </Stack>
   );
 }
