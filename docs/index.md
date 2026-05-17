@@ -24,6 +24,10 @@ A small public-facing home for **Calify AI**'s documents during the beta period 
     <div class="doc-title">📜 Privacy Policy</div>
     <p class="doc-desc">What we collect, why, who can see it, and your rights. Required reading before joining the beta.</p>
   </a>
+  <a class="doc-card" href="{{ '/TERMS' | relative_url }}">
+    <div class="doc-title">📋 Terms of Service</div>
+    <p class="doc-desc">The rules for using Calify AI during beta — plain English, India-first, no legalese padding.</p>
+  </a>
   <a class="doc-card" href="{{ '/BETA_RELEASE' | relative_url }}">
     <div class="doc-title">📦 Beta Release Notes</div>
     <p class="doc-desc">Internal runbook for the project team — how we cut and distribute beta builds.</p>
@@ -57,6 +61,7 @@ For beta questions, bug reports, or feedback, write to:
 
 <div class="cta-row">
   <a class="cta cta--secondary" href="{{ '/PRIVACY' | relative_url }}">Read the privacy policy</a>
+  <a class="cta cta--secondary" href="{{ '/TERMS' | relative_url }}">Read the terms of service</a>
 </div>
 
 ---

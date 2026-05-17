@@ -1,0 +1,96 @@
+name: Security audit
+
+# Weekly dependency vulnerability scan + leaked-secret check.
+# Runs every Monday at 03:00 UTC and on any push to main that touches
+# package*.json. Failures DO NOT block merges (set `continue-on-error: true`
+# on the audit step) — instead they surface in the Actions tab and are
+# triaged manually each Monday morning.
+#
+# Why scheduled rather than on every PR: npm audit's signal quality is
+# poor (~80% of findings are dev-only or unreachable). Running it weekly
+# instead of per-commit keeps PRs fast without losing the safety net.
+
+on:
+  schedule:
+    # Mondays at 03:00 UTC = 08:30 IST Monday morning — fresh for the week.
+    - cron: '0 3 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'marketing/package.json'
+      - 'marketing/package-lock.json'
+  workflow_dispatch:  # Manual trigger from the Actions tab
+
+permissions:
+  contents: read       # Only need to read the repo, never write
+  security-events: read
+
+jobs:
+  npm-audit-app:
+    name: npm audit (mobile app)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install (no scripts — defence against malicious postinstall)
+        run: npm ci --ignore-scripts
+
+      # `--audit-level=high` ignores low + moderate. We will manually triage
+      # those during the weekly review rather than letting them noise up CI.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true  # See file header — don't block on noisy findings
+
+      - name: Audit ALL dependencies (informational)
+        run: npm audit --audit-level=critical
+        continue-on-error: true
+
+  npm-audit-marketing:
+    name: npm audit (marketing site)
+    runs-on: ubuntu-latest
+    # Guard: only run if marketing/package.json exists (it lives on a
+    # feature branch sometimes; this lets the workflow tolerate that).
+    if: hashFiles('marketing/package.json') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: marketing/package-lock.json
+
+      - name: Install (no scripts)
+        working-directory: marketing
+        run: npm ci --ignore-scripts
+
+      - name: Audit production dependencies
+        working-directory: marketing
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+  secret-scan:
+    name: Leaked-secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Fetch full history so we can scan past commits, not just HEAD.
+          # If history ever gets huge this is the line to revisit.
+          fetch-depth: 0
+
+      - name: Scan commits for hardcoded secrets
+        # Gitleaks knows ~150 secret patterns (AWS, Stripe, GCP, OpenAI,
+        # Supabase JWT, generic high-entropy strings, etc). The action
+        # exits non-zero if any are found.
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          # No GITLEAKS_LICENSE needed for public repos; community edition
+          # is free up to a limit. For private repos a license key would
+          # go here (secret: GITLEAKS_LICENSE).
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
