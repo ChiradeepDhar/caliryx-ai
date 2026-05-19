@@ -29,6 +29,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScanLoadingAnimation } from '@/components/scan-loading-animation';
 import { useAuth } from '@/lib/auth';
@@ -310,38 +311,84 @@ export default function PlateScanScreen() {
     );
   }
 
-  // Capture phase
+  // Capture phase — premium re-design (2026-05-20):
+  // SafeAreaView root so close button never collides with the notch /
+  // dynamic island. Vertical layout: header → hero card → how-it-works
+  // row → action buttons → footer note. ScrollView only kicks in on
+  // small phones so the layout stays one-screen on most devices but
+  // never traps content above the fold on smaller ones.
   return (
-    <View style={styles.screen}>
+    <SafeAreaView style={styles.captureScreen} edges={['top', 'bottom']}>
       <View style={styles.captureHeader}>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.closeBtn}>
           <Text style={styles.closeBtnText}>✕</Text>
         </Pressable>
       </View>
 
-      <View style={styles.captureBody}>
-        <View style={styles.captureIcon}>
-          <Text style={{ fontSize: 32 }}>✨</Text>
+      <ScrollView
+        contentContainerStyle={styles.captureScrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero — mint gradient ring + emoji glyph + headline */}
+        <View style={styles.captureHero}>
+          <View style={styles.captureHeroRingOuter}>
+            <View style={styles.captureHeroRingInner}>
+              <Text style={styles.captureHeroEmoji}>✨</Text>
+            </View>
+          </View>
+          <Text style={styles.captureHeroTitle}>Scan your plate</Text>
+          <Text style={styles.captureHeroSubtitle}>
+            Snap a photo and Calify AI will identify the foods{'\n'}
+            and estimate the nutrition — usually in under 5 seconds.
+          </Text>
         </View>
-        <Text style={styles.captureTitle}>Scan your plate</Text>
-        <Text style={styles.captureSubtitle}>
-          Snap a photo of your meal and Calify AI will identify the foods and
-          estimate the nutrition — usually within 5 seconds.
-        </Text>
 
-        <Pressable style={styles.primaryBtn} onPress={handleCamera}>
-          <Text style={styles.primaryBtnText}>📷 Take a photo</Text>
-        </Pressable>
+        {/* How it works — 3 steps on a single row, equal width */}
+        <View style={styles.howRow}>
+          <HowStep emoji="📸" label="Snap" />
+          <View style={styles.howDivider} />
+          <HowStep emoji="🤖" label="Analyse" />
+          <View style={styles.howDivider} />
+          <HowStep emoji="✓" label="Log" />
+        </View>
 
-        <Pressable style={styles.secondaryBtn} onPress={handleLibrary}>
-          <Text style={styles.secondaryBtnText}>🖼  Pick from library</Text>
-        </Pressable>
+        {/* Action buttons */}
+        <View style={styles.actionStack}>
+          <Pressable style={styles.actionPrimary} onPress={handleCamera}>
+            <Text style={styles.actionPrimaryEmoji}>📷</Text>
+            <Text style={styles.actionPrimaryText}>Take a photo</Text>
+          </Pressable>
 
-        <Text style={styles.captureNote}>
-          2 free scans per month during beta. Best results with clear, well-lit
-          top-down photos.
-        </Text>
+          <Pressable style={styles.actionSecondary} onPress={handleLibrary}>
+            <Text style={styles.actionSecondaryEmoji}>🖼</Text>
+            <Text style={styles.actionSecondaryText}>Pick from library</Text>
+          </Pressable>
+        </View>
+
+        {/* Footer hint — small caps style, mint accent, sits below the
+            buttons but still visible without scrolling on most phones. */}
+        <View style={styles.captureFooter}>
+          <Text style={styles.captureFooterLine}>
+            2 free scans per month during beta
+          </Text>
+          <Text style={styles.captureFooterSub}>
+            Best results with clear, well-lit top-down photos
+          </Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+// Small one-step component for the "how it works" row. Kept inline
+// rather than promoted to components/ since it's only used here.
+function HowStep({ emoji, label }: { emoji: string; label: string }) {
+  return (
+    <View style={styles.howStep}>
+      <View style={styles.howStepIcon}>
+        <Text style={styles.howStepEmoji}>{emoji}</Text>
       </View>
+      <Text style={styles.howStepLabel}>{label}</Text>
     </View>
   );
 }
@@ -657,4 +704,184 @@ const styles = StyleSheet.create({
 
   linkBtn: { alignItems: 'center', paddingVertical: 12 },
   linkBtnText: { color: '#087c61', fontSize: 14, fontWeight: '600' },
+
+  // ---- Capture phase (premium redesign 2026-05-20) ------------------
+  // The original capture screen had too much vertical empty space and
+  // looked unfinished. This redesign uses a hero card + how-it-works
+  // step row + grouped action buttons to feel like a polished entry
+  // surface rather than a scratchpad.
+
+  captureScreen: {
+    flex: 1,
+    backgroundColor: '#fef9f0', // brand cream
+  },
+  captureScrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingTop: 8,
+    paddingBottom: 32,
+    justifyContent: 'space-between', // hero up top, buttons spread to bottom on tall phones
+    gap: 32,
+  },
+
+  // Hero — gradient-ring icon + title + subtitle
+  captureHero: {
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  captureHeroRingOuter: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  captureHeroRingInner: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: '#ecfdf5',
+    borderWidth: 2,
+    borderColor: '#10b981',
+    alignItems: 'center',
+    justifyContent: 'center',
+    // Subtle drop shadow gives the icon a sense of depth — the layered
+    // ring + shadow combo reads as "this is the focal point of the page".
+    shadowColor: '#10b981',
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  captureHeroEmoji: {
+    fontSize: 38,
+  },
+  captureHeroTitle: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#0d1f1c',
+    letterSpacing: -0.6,
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  captureHeroSubtitle: {
+    fontSize: 14.5,
+    lineHeight: 21,
+    color: '#687a77',
+    textAlign: 'center',
+    maxWidth: 320,
+  },
+
+  // How-it-works row
+  howRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  howStep: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  howStepIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+    // Soft elevation so each step reads as a tappable-looking pill even
+    // though this is a static row.
+    shadowColor: '#0d1f1c',
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  howStepEmoji: { fontSize: 20 },
+  howStepLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0d1f1c',
+    letterSpacing: 0.2,
+  },
+  howDivider: {
+    width: 20,
+    height: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.1)',
+    marginHorizontal: 4,
+    marginBottom: 18, // align with the icon row, not the labels
+  },
+
+  // Buttons stack
+  actionStack: {
+    width: '100%',
+    gap: 12,
+  },
+  actionPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#0d1f1c',
+    borderRadius: 16,
+    paddingVertical: 18,
+    // Mint-green glow shadow — the primary CTA earns its visual weight.
+    shadowColor: '#087c61',
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  actionPrimaryEmoji: { fontSize: 18 },
+  actionPrimaryText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  actionSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    paddingVertical: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.08)',
+  },
+  actionSecondaryEmoji: { fontSize: 18 },
+  actionSecondaryText: {
+    color: '#0d1f1c',
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+  },
+
+  // Footer note
+  captureFooter: {
+    alignItems: 'center',
+    paddingTop: 4,
+  },
+  captureFooterLine: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#087c61',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  captureFooterSub: {
+    fontSize: 12,
+    color: '#9aa6a3',
+    textAlign: 'center',
+    maxWidth: 280,
+    lineHeight: 17,
+  },
 });
