@@ -278,79 +278,166 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // ---- Call Gemini ----
-  const geminiPayload = {
-    contents: [
-      {
-        parts: [
-          { text: SYSTEM_PROMPT },
-          { inline_data: { mime_type: mimeType, data: imageBase64 } },
-        ],
-      },
-    ],
-    generationConfig: {
-      // Force JSON output. Gemini will respect this and strip any
-      // accidental markdown fencing.
-      response_mime_type: 'application/json',
-      temperature: 0.2, // low — we want consistent estimates
-      maxOutputTokens: 2048,
-    },
-  };
+  // ---- Call the AI provider ----
+  // Dual-provider design. Default is Groq (Llama 4 Scout / Llama Vision)
+  // because Gemini's free-tier rollout has been unstable in some regions
+  // — we hit "limit: 0" rejections on the maintainer's account on both
+  // gemini-2.0-flash and a fresh project. Groq has 30 RPM / 14,400 RPD
+  // free tier with no regional restrictions and a stable OpenAI-shaped
+  // API. Provider chosen by AI_PROVIDER env var (default 'groq');
+  // GEMINI_API_KEY and GROQ_API_KEY are checked at call time so missing
+  // either one surfaces a clear 500 instead of an opaque crash.
+  // @ts-expect-error: Deno global
+  const aiProvider = (Deno.env.get('AI_PROVIDER') ?? 'groq').toLowerCase();
+  // @ts-expect-error: Deno global
+  const groqKey = Deno.env.get('GROQ_API_KEY');
+  // @ts-expect-error: Deno global
+  const groqModel = Deno.env.get('GROQ_MODEL') ?? 'meta-llama/llama-4-scout-17b-16e-instruct';
 
-  let geminiResponseText: string;
+  let aiResponseText: string;
+  let aiProviderTag: string;
   try {
-    const geminiRes = await fetch(`${GEMINI_ENDPOINT}?key=${geminiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(geminiPayload),
-    });
-
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      console.error(`[scan-plate] Gemini ${geminiRes.status}:`, errText.slice(0, 500));
-      await adminClient.from('scan_events').insert({
-        user_id: userId,
-        status: 'failed_ai',
-        error_code: `gemini_${geminiRes.status}`,
-        latency_ms: Date.now() - startTime,
+    if (aiProvider === 'gemini') {
+      if (!geminiKey) {
+        return jsonResponse({ error: 'Server misconfigured (missing GEMINI_API_KEY).' }, 500);
+      }
+      aiProviderTag = `gemini:${GEMINI_MODEL}`;
+      const geminiPayload = {
+        contents: [
+          {
+            parts: [
+              { text: SYSTEM_PROMPT },
+              { inline_data: { mime_type: mimeType, data: imageBase64 } },
+            ],
+          },
+        ],
+        generationConfig: {
+          response_mime_type: 'application/json',
+          temperature: 0.2,
+          maxOutputTokens: 2048,
+        },
+      };
+      const geminiRes = await fetch(`${GEMINI_ENDPOINT}?key=${geminiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(geminiPayload),
       });
-      return jsonResponse(
-        { error: 'AI service unavailable. Try again in a moment.' },
-        503,
-      );
-    }
-
-    const geminiJson = await geminiRes.json();
-    // Standard Gemini response shape: candidates[0].content.parts[0].text
-    geminiResponseText =
-      geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-    if (!geminiResponseText) {
-      throw new Error('Empty Gemini response');
+      if (!geminiRes.ok) {
+        const errText = await geminiRes.text();
+        console.error(`[scan-plate] Gemini ${geminiRes.status}:`, errText.slice(0, 500));
+        await adminClient.from('scan_events').insert({
+          user_id: userId,
+          status: 'failed_ai',
+          error_code: `gemini_${geminiRes.status}`,
+          ai_provider: aiProviderTag,
+          latency_ms: Date.now() - startTime,
+        });
+        return jsonResponse(
+          { error: 'AI service unavailable. Try again in a moment.' },
+          503,
+        );
+      }
+      const geminiJson = await geminiRes.json();
+      aiResponseText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+      if (!aiResponseText) throw new Error('Empty Gemini response');
+    } else {
+      // ---- Groq path (default) ----
+      // OpenAI-compatible /chat/completions endpoint. Vision models on
+      // Groq accept image_url with a data: URI (base64-embedded). We
+      // pass the SYSTEM_PROMPT and image in a single user message with
+      // the multimodal content array shape.
+      if (!groqKey) {
+        return jsonResponse(
+          {
+            error:
+              'Server misconfigured. GROQ_API_KEY not set. Run: supabase secrets set GROQ_API_KEY=...',
+          },
+          500,
+        );
+      }
+      aiProviderTag = `groq:${groqModel}`;
+      const groqPayload = {
+        model: groqModel,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: SYSTEM_PROMPT },
+              {
+                type: 'image_url',
+                image_url: { url: `data:${mimeType};base64,${imageBase64}` },
+              },
+            ],
+          },
+        ],
+        // Groq supports OpenAI's structured-JSON enforcement when the
+        // model declares JSON capability. For vision models that don't
+        // support response_format yet, the prompt itself (with "STRICT
+        // JSON only") still gets us reliable parseable output.
+        response_format: { type: 'json_object' },
+        temperature: 0.2,
+        max_tokens: 2048,
+      };
+      const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${groqKey}`,
+        },
+        body: JSON.stringify(groqPayload),
+      });
+      if (!groqRes.ok) {
+        const errText = await groqRes.text();
+        console.error(`[scan-plate] Groq ${groqRes.status}:`, errText.slice(0, 500));
+        await adminClient.from('scan_events').insert({
+          user_id: userId,
+          status: 'failed_ai',
+          error_code: `groq_${groqRes.status}`,
+          ai_provider: aiProviderTag,
+          latency_ms: Date.now() - startTime,
+        });
+        return jsonResponse(
+          { error: 'AI service unavailable. Try again in a moment.' },
+          503,
+        );
+      }
+      const groqJson = await groqRes.json();
+      aiResponseText = groqJson?.choices?.[0]?.message?.content ?? '';
+      if (!aiResponseText) throw new Error('Empty Groq response');
     }
   } catch (e) {
-    console.error('[scan-plate] Gemini call threw:', e);
+    console.error('[scan-plate] AI call threw:', e);
     await adminClient.from('scan_events').insert({
       user_id: userId,
       status: 'failed_ai',
       error_code: 'fetch_threw',
+      ai_provider: aiProvider,
       latency_ms: Date.now() - startTime,
     });
     return jsonResponse({ error: 'AI service unavailable.' }, 503);
   }
 
   // ---- Parse AI response ----
+  // Both providers can return markdown-fenced JSON if response_format
+  // wasn't honoured. Strip common wrappers before parsing.
+  const stripped = aiResponseText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '');
+
   let parsed: GeminiResponseSchema;
   try {
-    parsed = JSON.parse(geminiResponseText);
+    parsed = JSON.parse(stripped);
     if (!Array.isArray(parsed.items) || typeof parsed.confidence !== 'number') {
       throw new Error('Schema mismatch');
     }
   } catch (e) {
-    console.error('[scan-plate] Parse failed:', e, geminiResponseText.slice(0, 500));
+    console.error('[scan-plate] Parse failed:', e, stripped.slice(0, 500));
     await adminClient.from('scan_events').insert({
       user_id: userId,
       status: 'failed_parse',
       error_code: 'json_parse',
+      ai_provider: aiProviderTag,
       latency_ms: Date.now() - startTime,
     });
     return jsonResponse(
@@ -381,7 +468,7 @@ Deno.serve(async (req: Request) => {
     items_detected: parsed.items.length,
     confidence: parsed.confidence,
     total_kcal: totalKcal,
-    ai_provider: GEMINI_MODEL,
+    ai_provider: aiProviderTag,
     latency_ms: Date.now() - startTime,
   });
 
