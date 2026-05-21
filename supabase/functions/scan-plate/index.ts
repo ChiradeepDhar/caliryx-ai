@@ -105,7 +105,16 @@ Return JSON in this exact shape:
 
 If no food is visible or you cannot identify anything: {"confidence": 0, "items": [], "notes": "Reason"}`;
 
-const GEMINI_MODEL = 'gemini-2.0-flash';
+// Model is env-configurable so the maintainer can swap without redeploying
+// the function code. Default is gemini-1.5-flash because gemini-2.0-flash
+// returned HTTP 429 with "limit: 0" on the maintainer's account regardless
+// of which project hosted the API key — an account/region-level free-tier
+// restriction on that specific model as of 2026-05. To swap models later:
+//   supabase secrets set GEMINI_MODEL=gemini-2.5-flash
+// If 1.5-flash also hits limit: 0, switch to a Groq Llama Vision endpoint —
+// 30 RPM / 14,400 RPD free tier, no account restrictions globally.
+// @ts-expect-error: Deno global
+const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-1.5-flash';
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 function clientIp(req: Request): string {
