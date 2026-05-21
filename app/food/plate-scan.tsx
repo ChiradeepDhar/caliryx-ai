@@ -179,21 +179,55 @@ export default function PlateScanScreen() {
   async function handleSave() {
     if (!user?.id || items.length === 0) return;
     setSaving(true);
+    // Log the full payload BEFORE the save so if it crashes we can see
+    // what we were trying to send. Helpful for diagnosing schema /
+    // RLS rejections without having to repro.
+    // eslint-disable-next-line no-console
+    console.log('[plate-scan] saving', {
+      userId: user.id,
+      mealType,
+      itemsCount: items.length,
+      items: items.map((i) => ({
+        name: i.name,
+        kcal: i.kcal,
+        portion_g: i.portion_g,
+        portion_ml: i.portion_ml,
+        portion_pieces: i.portion_pieces,
+        protein_g: i.protein_g,
+        carbs_g: i.carbs_g,
+        fat_g: i.fat_g,
+      })),
+    });
     try {
       await logScanResults(user.id, items, mealType);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch (e) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      // Postgrest errors come back as { message, code, details, hint }.
+      // Log all of them — they're the gold standard for diagnosing why
+      // an insert was rejected.
       // eslint-disable-next-line no-console
-      console.error('[plate-scan] handleSave threw', e);
-      // Pull the human-readable bit out of Postgrest error shape so
-      // the user sees something more actionable than "Please try again".
-      const msg =
-        e && typeof e === 'object' && 'message' in (e as object)
-          ? String((e as { message: unknown }).message)
-          : 'Please try again, or log items individually.';
-      Alert.alert('Could not save', msg);
+      console.error('[plate-scan] handleSave threw', {
+        raw: e,
+        message: (e as { message?: unknown })?.message,
+        code: (e as { code?: unknown })?.code,
+        details: (e as { details?: unknown })?.details,
+        hint: (e as { hint?: unknown })?.hint,
+      });
+      const err = e as { message?: string; code?: string; details?: string; hint?: string };
+      const msg = [
+        err?.message,
+        err?.code ? `[${err.code}]` : null,
+        err?.details,
+        err?.hint,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      Alert.alert(
+        'Could not save',
+        msg || 'Please try again, or log items individually.',
+      );
     } finally {
       setSaving(false);
     }
