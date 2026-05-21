@@ -40,8 +40,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useEffect, useState } from 'react';
 
+import { useQueryClient } from '@tanstack/react-query';
+
 import { ScanLoadingAnimation } from '@/components/scan-loading-animation';
 import { useAuth } from '@/lib/auth';
+import { foodKeys } from '@/lib/foods';
 import {
   isScanError,
   logScanResults,
@@ -64,6 +67,7 @@ export default function PlateScanScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const scanMutation = useScanPlate();
+  const queryClient = useQueryClient();
 
   const [phase, setPhase] = useState<Phase>('capture');
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -177,12 +181,22 @@ export default function PlateScanScreen() {
   }
 
   async function handleSave() {
-    if (!user?.id || items.length === 0) return;
+    if (items.length === 0) return;
+    // Surface the auth-missing case as a real error instead of a silent
+    // no-op — previously the button just sat there spinning if user was
+    // null (stale session, getUser() validation kicked them out, etc.).
+    if (!user?.id) {
+      Alert.alert(
+        'Session expired',
+        'Please sign in again to save your scan.',
+        [{ text: 'OK', onPress: () => router.back() }],
+      );
+      return;
+    }
     setSaving(true);
     // Log the full payload BEFORE the save so if it crashes we can see
     // what we were trying to send. Helpful for diagnosing schema /
     // RLS rejections without having to repro.
-    // eslint-disable-next-line no-console
     console.log('[plate-scan] saving', {
       userId: user.id,
       mealType,
@@ -198,8 +212,46 @@ export default function PlateScanScreen() {
         fat_g: i.fat_g,
       })),
     });
+    // Race the save against a 20s wall-clock timeout so a flaky network
+    // or stuck refresh-token round-trip never traps the spinner forever.
+    // 20s is forgiving for the worst-case 3G round-trip but firm enough
+    // that the user sees an actionable error rather than infinite UI.
+    const SAVE_TIMEOUT_MS = 20_000;
+    const t0 = Date.now();
+    // Pin the log_date NOW so the invalidation key below matches the
+    // log_date written inside logScanResults (which defaults to new
+    // Date() at call time — a midnight rollover between this line and
+    // the insert could otherwise miss the cache).
+    const loggedAt = new Date();
+    const logDateIso = loggedAt.toISOString().slice(0, 10);
     try {
-      await logScanResults(user.id, items, mealType);
+      await Promise.race([
+        logScanResults(user.id, items, mealType, loggedAt),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () =>
+              reject(
+                Object.assign(new Error('Save timed out after 20 s'), {
+                  code: 'TIMEOUT',
+                  hint: 'Check your internet connection or try logging foods individually.',
+                }),
+              ),
+            SAVE_TIMEOUT_MS,
+          ),
+        ),
+      ]);
+      console.log('[plate-scan] saved OK in', Date.now() - t0, 'ms');
+      // Cache invalidation — the bug was: logScanResults writes directly
+      // via the supabase client (no mutation hook), so React Query had
+      // no idea the food_logs cache was dirty. The Nutrition tab kept
+      // showing the pre-scan totals; user thought save failed and
+      // re-added manually → duplicate rows. Mirror the exact 4-key
+      // invalidation that lib/foods.ts::useCreateFoodLog uses on
+      // success so this surface stays in sync with the rest of the app.
+      queryClient.invalidateQueries({ queryKey: foodKeys.logsForDay(user.id, logDateIso) });
+      queryClient.invalidateQueries({ queryKey: foodKeys.recents(user.id) });
+      queryClient.invalidateQueries({ queryKey: ['foodLogs', 'range'] });
+      queryClient.invalidateQueries({ queryKey: ['foods', 'shortcuts'] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch (e) {
@@ -207,8 +259,7 @@ export default function PlateScanScreen() {
       // Postgrest errors come back as { message, code, details, hint }.
       // Log all of them — they're the gold standard for diagnosing why
       // an insert was rejected.
-      // eslint-disable-next-line no-console
-      console.error('[plate-scan] handleSave threw', {
+      console.error('[plate-scan] handleSave threw after', Date.now() - t0, 'ms', {
         raw: e,
         message: (e as { message?: unknown })?.message,
         code: (e as { code?: unknown })?.code,
@@ -294,7 +345,7 @@ export default function PlateScanScreen() {
             <View style={styles.lowConfidenceCard}>
               <Text style={styles.lowConfidenceText}>
                 ⚠️  Low confidence ({Math.round(confidence * 100)}%). Double-check
-                the items below — the AI wasn't sure about this plate.
+                the items below — the AI wasn&apos;t sure about this plate.
               </Text>
             </View>
           ) : (
@@ -438,7 +489,7 @@ export default function PlateScanScreen() {
             <Text style={styles.poweredPillText}>Powered by Calify AI</Text>
           </View>
           <Text style={styles.captureHeroSubtitle}>
-            Snap a photo and we'll identify the foods and{'\n'}
+            Snap a photo and we&apos;ll identify the foods and{'\n'}
             estimate the nutrition — usually in under 5 seconds.
           </Text>
         </View>

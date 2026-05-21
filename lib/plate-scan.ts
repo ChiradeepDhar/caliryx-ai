@@ -235,11 +235,19 @@ export async function logScanResults(
   // their custom-foods catalog. Filtered by created_by because two
   // users scanning "Banana" each get their own foods row (avoids one
   // user's nutrition edits leaking into another user's history).
+  const tStep1 = Date.now();
+  // eslint-disable-next-line no-console
+  console.log('[plate-scan] step1 lookup existing foods', { count: sourceIds.length });
   const { data: existingRows, error: existingErr } = await supabase
     .from('foods')
     .select('id, source_id')
     .in('source_id', sourceIds)
     .eq('created_by', userId);
+  // eslint-disable-next-line no-console
+  console.log('[plate-scan] step1 done in', Date.now() - tStep1, 'ms', {
+    found: existingRows?.length ?? 0,
+    error: existingErr?.message ?? null,
+  });
 
   if (existingErr) {
     // eslint-disable-next-line no-console
@@ -257,10 +265,18 @@ export async function logScanResults(
   // duplicating it; their previous portion estimate stays.
   const toInsert = builtFoods.filter((f) => !idBySourceId.has(f.source_id));
   if (toInsert.length > 0) {
+    const tStep2 = Date.now();
+    // eslint-disable-next-line no-console
+    console.log('[plate-scan] step2 insert new foods', { count: toInsert.length });
     const { data: insertedRows, error: insertErr } = await supabase
       .from('foods')
       .insert(toInsert)
       .select('id, source_id');
+    // eslint-disable-next-line no-console
+    console.log('[plate-scan] step2 done in', Date.now() - tStep2, 'ms', {
+      inserted: insertedRows?.length ?? 0,
+      error: insertErr?.message ?? null,
+    });
     if (insertErr) {
       // eslint-disable-next-line no-console
       console.error('[plate-scan] new-foods insert failed', insertErr);
@@ -289,7 +305,14 @@ export async function logScanResults(
     };
   });
 
+  const tStep3 = Date.now();
+  // eslint-disable-next-line no-console
+  console.log('[plate-scan] step3 insert food_logs', { count: logInserts.length });
   const { error: logError } = await supabase.from('food_logs').insert(logInserts);
+  // eslint-disable-next-line no-console
+  console.log('[plate-scan] step3 done in', Date.now() - tStep3, 'ms', {
+    error: logError?.message ?? null,
+  });
   if (logError) {
     // eslint-disable-next-line no-console
     console.error('[plate-scan] food_logs insert failed', logError);
