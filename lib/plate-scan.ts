@@ -174,6 +174,14 @@ export function useScanPlate() {
  * a multiplier — 1 means "one serving as recorded on the foods row".
  * The AI returns per-portion values directly, so we store
  * serving_size_g = portion_g and serving = 1.
+ *
+ * Why select-then-insert (and not upsert): the foods table's
+ * uniqueness constraint is compound (source, source_id, created_by)
+ * rather than source_id alone, so a naive `upsert(..., onConflict:
+ * 'source_id')` errors with PGRST204 "no unique constraint matches".
+ * The two-step select-then-insert pattern below is more code but
+ * works against any reasonable variation of the foods schema and
+ * gives us better error logging.
  */
 export async function logScanResults(
   userId: string,
@@ -191,10 +199,12 @@ export async function logScanResults(
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
 
-  // Step 1: upsert one foods row per scanned item. Schema-correct field
-  // names — `calories` (not kcal_per_100g), per-portion values, serving
-  // metadata in serving_size_g + serving_description.
-  const foodInserts = items.map((item) => {
+  // Build food rows. Schema-correct field names — `calories` (not
+  // kcal_per_100g), per-portion values, serving metadata in
+  // serving_size_g + serving_description. Optional columns omitted
+  // entirely (rather than set to null) so any NOT NULL constraint
+  // surface as a clear error instead of "null violation" noise.
+  const builtFoods = items.map((item) => {
     const servingG =
       item.portion_g ?? item.portion_ml ?? (item.portion_pieces ? item.portion_pieces * 50 : 100);
     const desc = item.portion_pieces
@@ -208,45 +218,70 @@ export async function logScanResults(
       source: 'custom' as const,
       source_id: `ai:${slug(item.name)}`,
       name: item.name,
-      brand: null,
-      barcode: null,
       serving_size_g: servingG,
       serving_description: desc,
       calories: Math.round(item.kcal),
       protein_g: +item.protein_g.toFixed(1),
       carbs_g: +item.carbs_g.toFixed(1),
       fat_g: +item.fat_g.toFixed(1),
-      fiber_g: null,
-      sugar_g: null,
-      sodium_mg: null,
-      food_group: null,
-      diet_tag: null,
-      aliases: null,
       created_by: userId,
       is_verified: false,
     };
   });
 
-  // Upsert on source_id so duplicate scans of the same dish reuse the
-  // existing row (and any user-edited nutrition values survive future
-  // scans).
-  const { data: foodRows, error: foodError } = await supabase
-    .from('foods')
-    .upsert(foodInserts, { onConflict: 'source_id', ignoreDuplicates: false })
-    .select('id, source_id');
-  if (foodError) throw foodError;
+  const sourceIds = builtFoods.map((f) => f.source_id);
 
-  // Step 2: one food_logs row per item. servings = 1 means "exactly
-  // the serving size recorded on the foods row" — which IS the AI's
-  // estimated portion.
-  type FoodRow = { id: string; source_id: string | null };
-  const logInserts = items.map((item, idx) => {
-    const sid = `ai:${slug(item.name)}`;
-    const matched = (foodRows as FoodRow[] | null)?.find((f) => f.source_id === sid);
-    if (!matched) throw new Error(`Could not match food row for ${item.name}`);
+  // Step 1 — find which of these source_ids the user already has in
+  // their custom-foods catalog. Filtered by created_by because two
+  // users scanning "Banana" each get their own foods row (avoids one
+  // user's nutrition edits leaking into another user's history).
+  const { data: existingRows, error: existingErr } = await supabase
+    .from('foods')
+    .select('id, source_id')
+    .in('source_id', sourceIds)
+    .eq('created_by', userId);
+
+  if (existingErr) {
+    // eslint-disable-next-line no-console
+    console.error('[plate-scan] existing-foods lookup failed', existingErr);
+    throw existingErr;
+  }
+
+  const idBySourceId = new Map<string, string>();
+  for (const row of existingRows ?? []) {
+    if (row.source_id) idBySourceId.set(row.source_id, row.id as string);
+  }
+
+  // Step 2 — insert only the foods we don't already have. If the
+  // user already scanned "Banana" once, we re-use that row instead of
+  // duplicating it; their previous portion estimate stays.
+  const toInsert = builtFoods.filter((f) => !idBySourceId.has(f.source_id));
+  if (toInsert.length > 0) {
+    const { data: insertedRows, error: insertErr } = await supabase
+      .from('foods')
+      .insert(toInsert)
+      .select('id, source_id');
+    if (insertErr) {
+      // eslint-disable-next-line no-console
+      console.error('[plate-scan] new-foods insert failed', insertErr);
+      throw insertErr;
+    }
+    for (const row of insertedRows ?? []) {
+      if (row.source_id) idBySourceId.set(row.source_id, row.id as string);
+    }
+  }
+
+  // Step 3 — one food_logs row per item. servings = 1 means "exactly
+  // the serving size recorded on the foods row" (which IS the AI's
+  // estimated portion).
+  const logInserts = builtFoods.map((f) => {
+    const foodId = idBySourceId.get(f.source_id);
+    if (!foodId) {
+      throw new Error(`[plate-scan] no food id resolved for ${f.name}`);
+    }
     return {
       user_id: userId,
-      food_id: matched.id,
+      food_id: foodId,
       log_date: loggedAt.toISOString().slice(0, 10),
       meal_type: mealType,
       servings: 1,
@@ -255,5 +290,9 @@ export async function logScanResults(
   });
 
   const { error: logError } = await supabase.from('food_logs').insert(logInserts);
-  if (logError) throw logError;
+  if (logError) {
+    // eslint-disable-next-line no-console
+    console.error('[plate-scan] food_logs insert failed', logError);
+    throw logError;
+  }
 }

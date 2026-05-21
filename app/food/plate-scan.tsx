@@ -20,6 +20,7 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -176,7 +177,15 @@ export default function PlateScanScreen() {
       router.back();
     } catch (e) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Could not save', 'Please try again, or log items individually.');
+      // eslint-disable-next-line no-console
+      console.error('[plate-scan] handleSave threw', e);
+      // Pull the human-readable bit out of Postgrest error shape so
+      // the user sees something more actionable than "Please try again".
+      const msg =
+        e && typeof e === 'object' && 'message' in (e as object)
+          ? String((e as { message: unknown }).message)
+          : 'Please try again, or log items individually.';
+      Alert.alert('Could not save', msg);
     } finally {
       setSaving(false);
     }
@@ -189,6 +198,19 @@ export default function PlateScanScreen() {
   }
 
   if (phase === 'review') {
+    // Memoise totals across all items — used by the summary card at the
+    // top so the user sees the meal-level rollup before drilling into
+    // per-item nutrition. Re-computes whenever an item is edited inline.
+    const totals = items.reduce(
+      (acc, it) => ({
+        kcal: acc.kcal + (Number.isFinite(it.kcal) ? it.kcal : 0),
+        protein: acc.protein + (Number.isFinite(it.protein_g) ? it.protein_g : 0),
+        carbs: acc.carbs + (Number.isFinite(it.carbs_g) ? it.carbs_g : 0),
+        fat: acc.fat + (Number.isFinite(it.fat_g) ? it.fat_g : 0),
+      }),
+      { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+    );
+
     return (
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -197,7 +219,12 @@ export default function PlateScanScreen() {
         <ScrollView
           contentContainerStyle={styles.reviewContent}
           keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
         >
+          {/* Header — close button + scanned-photo thumbnail + title.
+              The thumbnail anchors the user in what they're reviewing
+              (otherwise after the analysing screen disappears it's
+              easy to forget which photo this is). */}
           <View style={styles.reviewHeader}>
             <Pressable
               onPress={() => router.back()}
@@ -207,37 +234,61 @@ export default function PlateScanScreen() {
               <Text style={styles.closeBtnText}>✕</Text>
             </Pressable>
             <Text style={styles.reviewTitle}>Review your scan</Text>
-            <View style={{ width: 36 }} />
+            {imageUri ? (
+              <View style={styles.reviewThumb}>
+                <Image
+                  source={{ uri: imageUri }}
+                  style={styles.reviewThumbImg}
+                  resizeMode="cover"
+                />
+              </View>
+            ) : (
+              <View style={{ width: 36 }} />
+            )}
           </View>
 
+          {/* Confidence badge — green pill for ≥50%, amber callout for <50%. */}
           {confidence < 0.5 ? (
             <View style={styles.lowConfidenceCard}>
               <Text style={styles.lowConfidenceText}>
-                ⚠️ Low confidence ({Math.round(confidence * 100)}%). Double-check the
-                items below — the AI wasn't sure about this plate.
+                ⚠️  Low confidence ({Math.round(confidence * 100)}%). Double-check
+                the items below — the AI wasn't sure about this plate.
               </Text>
             </View>
           ) : (
             <View style={styles.confidenceBar}>
               <Text style={styles.confidenceText}>
-                ✨ AI confidence: {Math.round(confidence * 100)}%
+                ✨  AI confidence {Math.round(confidence * 100)}%
               </Text>
             </View>
           )}
 
-          {notes ? (
-            <Text style={styles.notesLine}>{notes}</Text>
+          {notes ? <Text style={styles.notesLine}>{notes}</Text> : null}
+
+          {/* Totals card — meal-level rollup. Hero number + 3-macro row. */}
+          {items.length > 0 ? (
+            <View style={styles.totalsCard}>
+              <Text style={styles.totalsCardLabel}>Total nutrition</Text>
+              <Text style={styles.totalsCardKcal}>
+                {totals.kcal.toFixed(0)}
+                <Text style={styles.totalsCardKcalUnit}> kcal</Text>
+              </Text>
+              <View style={styles.totalsCardMacros}>
+                <MacroChip color="#059669" label="P" value={totals.protein} />
+                <MacroChip color="#d97706" label="C" value={totals.carbs} />
+                <MacroChip color="#7c3aed" label="F" value={totals.fat} />
+              </View>
+            </View>
           ) : null}
 
+          {/* Meal-type segmented selector */}
+          <Text style={styles.sectionLabel}>Log to which meal?</Text>
           <View style={styles.mealRow}>
             {MEAL_TYPES.map((m) => (
               <Pressable
                 key={m}
                 onPress={() => setMealType(m)}
-                style={[
-                  styles.mealPill,
-                  mealType === m && styles.mealPillActive,
-                ]}
+                style={[styles.mealPill, mealType === m && styles.mealPillActive]}
               >
                 <Text
                   style={[
@@ -251,6 +302,10 @@ export default function PlateScanScreen() {
             ))}
           </View>
 
+          {/* Per-item review cards */}
+          <Text style={styles.sectionLabel}>
+            Detected items{items.length > 0 ? ` · ${items.length}` : ''}
+          </Text>
           {items.length === 0 ? (
             <View style={styles.emptyReview}>
               <Text style={styles.emptyReviewText}>
@@ -271,18 +326,10 @@ export default function PlateScanScreen() {
             ))
           )}
 
-          {items.length > 0 ? (
-            <View style={styles.totalsRow}>
-              <Text style={styles.totalsLabel}>Total:</Text>
-              <Text style={styles.totalsValue}>
-                {items.reduce((s, i) => s + i.kcal, 0).toFixed(0)} kcal
-              </Text>
-            </View>
-          ) : null}
-
           {quota && quota.remaining !== null && !quota.hasActiveSubscription ? (
             <Text style={styles.quotaLine}>
-              {quota.remaining} free scan{quota.remaining === 1 ? '' : 's'} left this month
+              {quota.remaining} free scan{quota.remaining === 1 ? '' : 's'} left
+              this month
             </Text>
           ) : null}
         </ScrollView>
@@ -377,6 +424,28 @@ export default function PlateScanScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// Compact macro chip shown in the totals card on the review screen.
+// Dot-coloured + letter + grams. Same three-colour palette as the
+// Nutrition tab's macro pills (mint = protein, amber = carbs, violet
+// = fat) so users carry the visual mapping across surfaces.
+function MacroChip({
+  color,
+  label,
+  value,
+}: {
+  color: string;
+  label: string;
+  value: number;
+}) {
+  return (
+    <View style={styles.macroChip}>
+      <View style={[styles.macroChipDot, { backgroundColor: color }]} />
+      <Text style={styles.macroChipLabel}>{label}</Text>
+      <Text style={styles.macroChipValue}>{value.toFixed(1)}g</Text>
+    </View>
   );
 }
 
@@ -545,14 +614,23 @@ const styles = StyleSheet.create({
   },
 
   // Review
-  reviewContent: { padding: 16, paddingBottom: 40 },
+  reviewContent: { padding: 20, paddingBottom: 40 },
   reviewHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: 20,
   },
-  reviewTitle: { fontSize: 18, fontWeight: '800', color: '#0d1f1c' },
+  reviewTitle: { fontSize: 20, fontWeight: '800', color: '#0d1f1c', letterSpacing: -0.3 },
+  reviewThumb: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#10b981',
+  },
+  reviewThumbImg: { width: '100%', height: '100%' },
   closeBtn: {
     width: 36,
     height: 36,
@@ -564,6 +642,71 @@ const styles = StyleSheet.create({
   closeBtnText: { fontSize: 18, color: '#0d1f1c', fontWeight: '600' },
   itemRemoveBtn: { fontSize: 18, color: '#9aa6a3', paddingHorizontal: 6 },
 
+  // Section labels for visual grouping ("Log to which meal?", "Detected items · 2")
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#687a77',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginTop: 20,
+    marginBottom: 10,
+  },
+
+  // Hero totals card — first thing the user sees in review
+  totalsCard: {
+    backgroundColor: '#0d1f1c',
+    borderRadius: 18,
+    padding: 20,
+    marginBottom: 4,
+    // Subtle mint glow shadow so the card pops on the cream background
+    shadowColor: '#087c61',
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  totalsCardLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#6ce0bf',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+  },
+  totalsCardKcal: {
+    fontSize: 40,
+    fontWeight: '800',
+    color: '#fff',
+    letterSpacing: -1,
+    lineHeight: 44,
+  },
+  totalsCardKcalUnit: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#9aa6a3',
+    letterSpacing: -0.3,
+  },
+  totalsCardMacros: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+  },
+
+  // Macro chip in the totals card
+  macroChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  macroChipDot: { width: 6, height: 6, borderRadius: 3 },
+  macroChipLabel: { fontSize: 11, fontWeight: '800', color: '#9aa6a3', letterSpacing: 0.4 },
+  macroChipValue: { fontSize: 13, fontWeight: '700', color: '#fff' },
+
   confidenceBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -571,11 +714,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#ecfdf5',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 999,
     alignSelf: 'flex-start',
-    marginBottom: 10,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(8,124,97,0.15)',
   },
-  confidenceText: { fontSize: 12, fontWeight: '700', color: '#087c61' },
+  confidenceText: { fontSize: 12, fontWeight: '700', color: '#087c61', letterSpacing: 0.2 },
 
   lowConfidenceCard: {
     backgroundColor: '#fef3c7',
