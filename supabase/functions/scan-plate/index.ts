@@ -259,7 +259,11 @@ Deno.serve(async (req: Request) => {
     const isStaleUsage =
       usage?.period_start && new Date(usage.period_start) < currentPeriodStart;
 
-    const remaining = usage && !isStaleUsage ? usage.free_scans_remaining : 2;
+    // Default to 5 (per migration 0024) when no usage row yet OR the row
+    // is from a previous billing period. record_scan() will create / reset
+    // the row on the next successful scan; this constant just gates
+    // first-scan-of-the-month behaviour.
+    const remaining = usage && !isStaleUsage ? usage.free_scans_remaining : 5;
     if (remaining <= 0) {
       // Log the quota-exceeded attempt for analytics.
       await adminClient.from('scan_events').insert({

@@ -16,7 +16,6 @@
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -31,6 +30,15 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
 
 import { ScanLoadingAnimation } from '@/components/scan-loading-animation';
 import { useAuth } from '@/lib/auth';
@@ -124,7 +132,7 @@ export default function PlateScanScreen() {
         if (err.code === 'PAYWALL') {
           Alert.alert(
             'Free quota reached',
-            "You've used your 2 free AI scans this month. Unlimited scans are coming soon with a paid plan — for now, log foods manually via search.",
+            "You've used your 5 free AI scans this month. Unlimited scans are coming soon with a paid plan — for now, log foods manually via search.",
             [{ text: 'OK' }],
           );
           return;
@@ -358,14 +366,25 @@ export default function PlateScanScreen() {
     );
   }
 
-  // Capture phase — premium re-design (2026-05-20):
-  // SafeAreaView root so close button never collides with the notch /
-  // dynamic island. Vertical layout: header → hero card → how-it-works
-  // row → action buttons → footer note. ScrollView only kicks in on
-  // small phones so the layout stays one-screen on most devices but
-  // never traps content above the fold on smaller ones.
+  // Capture phase — MNC-grade re-design (2026-05-21):
+  // Goal: feel like Cal AI / HealthifyMe / Linear, not like a placeholder.
+  // Changes vs the previous pass:
+  //   - Two-layered concentric ring with subtle pulse via Reanimated
+  //   - Animated mint-glow halo behind the ring (depth + brand)
+  //   - "Powered by Calify AI" micro-pill below headline (trust signal)
+  //   - How-it-works steps as proper rounded cards with gradient bg
+  //   - Primary CTA with a permanent mint-glow halo (not just shadow)
+  //   - Two soft blurred-circle accents in opposite corners for the
+  //     gradient-mesh background you see on the marketing site at /beta
   return (
     <SafeAreaView style={styles.captureScreen} edges={['top', 'bottom']}>
+      {/* Background gradient mesh — two soft mint blobs in opposite
+          corners. Pure-RN (no extra deps); the brightness is low enough
+          that on a cream background it reads as "subtle depth" not
+          "wallpaper". */}
+      <View style={styles.bgBlobTopLeft} pointerEvents="none" />
+      <View style={styles.bgBlobBottomRight} pointerEvents="none" />
+
       <View style={styles.captureHeader}>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.closeBtn}>
           <Text style={styles.closeBtnText}>✕</Text>
@@ -376,21 +395,21 @@ export default function PlateScanScreen() {
         contentContainerStyle={styles.captureScrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero — mint gradient ring + emoji glyph + headline */}
+        {/* Hero — animated concentric rings + emoji glyph + headline */}
         <View style={styles.captureHero}>
-          <View style={styles.captureHeroRingOuter}>
-            <View style={styles.captureHeroRingInner}>
-              <Text style={styles.captureHeroEmoji}>✨</Text>
-            </View>
-          </View>
+          <PulsingHeroRing />
           <Text style={styles.captureHeroTitle}>Scan your plate</Text>
+          <View style={styles.poweredPill}>
+            <Text style={styles.poweredPillEmoji}>⚡</Text>
+            <Text style={styles.poweredPillText}>Powered by Calify AI</Text>
+          </View>
           <Text style={styles.captureHeroSubtitle}>
-            Snap a photo and Calify AI will identify the foods{'\n'}
-            and estimate the nutrition — usually in under 5 seconds.
+            Snap a photo and we'll identify the foods and{'\n'}
+            estimate the nutrition — usually in under 5 seconds.
           </Text>
         </View>
 
-        {/* How it works — 3 steps on a single row, equal width */}
+        {/* How it works — three rounded cards with mint gradient bg */}
         <View style={styles.howRow}>
           <HowStep emoji="📸" label="Snap" />
           <View style={styles.howDivider} />
@@ -401,10 +420,13 @@ export default function PlateScanScreen() {
 
         {/* Action buttons */}
         <View style={styles.actionStack}>
-          <Pressable style={styles.actionPrimary} onPress={handleCamera}>
-            <Text style={styles.actionPrimaryEmoji}>📷</Text>
-            <Text style={styles.actionPrimaryText}>Take a photo</Text>
-          </Pressable>
+          <View style={styles.actionPrimaryWrap}>
+            <View style={styles.actionPrimaryGlow} pointerEvents="none" />
+            <Pressable style={styles.actionPrimary} onPress={handleCamera}>
+              <Text style={styles.actionPrimaryEmoji}>📷</Text>
+              <Text style={styles.actionPrimaryText}>Take a photo</Text>
+            </Pressable>
+          </View>
 
           <Pressable style={styles.actionSecondary} onPress={handleLibrary}>
             <Text style={styles.actionSecondaryEmoji}>🖼</Text>
@@ -412,12 +434,13 @@ export default function PlateScanScreen() {
           </Pressable>
         </View>
 
-        {/* Footer hint — small caps style, mint accent, sits below the
-            buttons but still visible without scrolling on most phones. */}
+        {/* Footer — mint-uppercase quota badge + photo tip */}
         <View style={styles.captureFooter}>
-          <Text style={styles.captureFooterLine}>
-            2 free scans per month during beta
-          </Text>
+          <View style={styles.captureFooterBadge}>
+            <Text style={styles.captureFooterBadgeText}>
+              5 FREE SCANS / MONTH · BETA
+            </Text>
+          </View>
           <Text style={styles.captureFooterSub}>
             Best results with clear, well-lit top-down photos
           </Text>
@@ -445,6 +468,49 @@ function MacroChip({
       <View style={[styles.macroChipDot, { backgroundColor: color }]} />
       <Text style={styles.macroChipLabel}>{label}</Text>
       <Text style={styles.macroChipValue}>{value.toFixed(1)}g</Text>
+    </View>
+  );
+}
+
+// Hero ring with double-layered concentric rings + a slow pulse on the
+// outer halo. Reanimated so it stays GPU-driven (transform + opacity
+// only) — runs 60fps on low-end Android. Cleanup cancels the loop on
+// unmount so we don't leak a forever-running animation when the user
+// pops the modal mid-pulse.
+function PulsingHeroRing() {
+  const haloScale = useSharedValue(1);
+  const haloOpacity = useSharedValue(0.35);
+
+  useEffect(() => {
+    haloScale.value = withRepeat(
+      withTiming(1.15, { duration: 1600, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+    );
+    haloOpacity.value = withRepeat(
+      withTiming(0.7, { duration: 1600, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+    );
+    return () => {
+      cancelAnimation(haloScale);
+      cancelAnimation(haloOpacity);
+    };
+  }, [haloOpacity, haloScale]);
+
+  const haloStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: haloScale.value }],
+    opacity: haloOpacity.value,
+  }));
+
+  return (
+    <View style={styles.heroRingStack}>
+      <Animated.View style={[styles.heroRingHalo, haloStyle]} />
+      <View style={styles.heroRingOuter}>
+        <View style={styles.heroRingInner}>
+          <Text style={styles.heroRingEmoji}>✨</Text>
+        </View>
+      </View>
     </View>
   );
 }
@@ -859,31 +925,72 @@ const styles = StyleSheet.create({
   captureScreen: {
     flex: 1,
     backgroundColor: '#fef9f0', // brand cream
+    position: 'relative',
+    overflow: 'hidden', // contains the bg blobs
   },
   captureScrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
     paddingTop: 8,
     paddingBottom: 32,
-    justifyContent: 'space-between', // hero up top, buttons spread to bottom on tall phones
+    justifyContent: 'space-between',
     gap: 32,
   },
 
-  // Hero — gradient-ring icon + title + subtitle
-  captureHero: {
-    alignItems: 'center',
-    marginTop: 20,
+  // ---- Background gradient mesh -----------------------------------
+  // Two soft mint blobs in opposite corners. Pure-RN — no extra deps.
+  // The radii and translation place them mostly off-screen so the
+  // visible portion is just the soft "glow" rim.
+  bgBlobTopLeft: {
+    position: 'absolute',
+    width: 320,
+    height: 320,
+    borderRadius: 160,
+    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    top: -120,
+    left: -100,
   },
-  captureHeroRingOuter: {
+  bgBlobBottomRight: {
+    position: 'absolute',
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    bottom: -140,
+    right: -110,
+  },
+
+  // ---- Hero — animated rings + headline + powered-by pill ---------
+  captureHero: { alignItems: 'center', marginTop: 16 },
+
+  heroRingStack: {
+    width: 160,
+    height: 160,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  // Animated outer halo — pulses scale + opacity in Reanimated
+  heroRingHalo: {
+    position: 'absolute',
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+  },
+  // Static outer ring — sits inside the halo, defines the visual focus
+  heroRingOuter: {
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.2)',
   },
-  captureHeroRingInner: {
+  // Inner ring — holds the emoji. Strong mint border + drop shadow.
+  heroRingInner: {
     width: 88,
     height: 88,
     borderRadius: 44,
@@ -892,25 +999,46 @@ const styles = StyleSheet.create({
     borderColor: '#10b981',
     alignItems: 'center',
     justifyContent: 'center',
-    // Subtle drop shadow gives the icon a sense of depth — the layered
-    // ring + shadow combo reads as "this is the focal point of the page".
     shadowColor: '#10b981',
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.35,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    elevation: 8,
   },
-  captureHeroEmoji: {
-    fontSize: 38,
-  },
+  heroRingEmoji: { fontSize: 38 },
+
   captureHeroTitle: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: '800',
     color: '#0d1f1c',
-    letterSpacing: -0.6,
+    letterSpacing: -0.7,
     marginBottom: 10,
     textAlign: 'center',
   },
+
+  // "Powered by Calify AI" small pill below the headline. Mint accents,
+  // tiny lightning bolt — reads as a brand trust signal without being
+  // marketing-loud.
+  poweredPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: 'rgba(8, 124, 97, 0.08)',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(8, 124, 97, 0.15)',
+    marginBottom: 16,
+  },
+  poweredPillEmoji: { fontSize: 10 },
+  poweredPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#087c61',
+    letterSpacing: 0.3,
+  },
+
   captureHeroSubtitle: {
     fontSize: 14.5,
     lineHeight: 21,
@@ -919,36 +1047,31 @@ const styles = StyleSheet.create({
     maxWidth: 320,
   },
 
-  // How-it-works row
+  // ---- How-it-works row -------------------------------------------
   howRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 4,
   },
-  howStep: {
-    flex: 1,
-    alignItems: 'center',
-  },
+  howStep: { flex: 1, alignItems: 'center' },
   howStepIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.06)',
+    borderColor: 'rgba(16, 185, 129, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
-    // Soft elevation so each step reads as a tappable-looking pill even
-    // though this is a static row.
-    shadowColor: '#0d1f1c',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+    marginBottom: 10,
+    shadowColor: '#10b981',
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
-  howStepEmoji: { fontSize: 20 },
+  howStepEmoji: { fontSize: 22 },
   howStepLabel: {
     fontSize: 12,
     fontWeight: '700',
@@ -956,71 +1079,96 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   howDivider: {
-    width: 20,
+    width: 16,
     height: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.1)',
+    backgroundColor: 'rgba(16, 185, 129, 0.25)',
     marginHorizontal: 4,
-    marginBottom: 18, // align with the icon row, not the labels
+    marginBottom: 22,
   },
 
-  // Buttons stack
-  actionStack: {
-    width: '100%',
-    gap: 12,
+  // ---- Action buttons ---------------------------------------------
+  actionStack: { width: '100%', gap: 12 },
+
+  // Wrap + glow for the primary CTA — the glow is a separate
+  // absolutely-positioned element so we can blur/scale it without
+  // affecting the button itself. Reads as "this button is alive".
+  actionPrimaryWrap: { position: 'relative' },
+  actionPrimaryGlow: {
+    position: 'absolute',
+    top: 6,
+    left: 16,
+    right: 16,
+    bottom: -2,
+    backgroundColor: '#10b981',
+    borderRadius: 24,
+    opacity: 0.4,
+    // Note: blur via shadowRadius is iOS-only; on Android the
+    // elevation creates a similar softening effect.
+    shadowColor: '#10b981',
+    shadowOpacity: 1,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
   actionPrimary: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     backgroundColor: '#0d1f1c',
-    borderRadius: 16,
+    borderRadius: 18,
     paddingVertical: 18,
-    // Mint-green glow shadow — the primary CTA earns its visual weight.
-    shadowColor: '#087c61',
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    zIndex: 2,
   },
   actionPrimaryEmoji: { fontSize: 18 },
   actionPrimaryText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
+
   actionSecondary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: 18,
     paddingVertical: 16,
     borderWidth: 1,
     borderColor: 'rgba(0, 0, 0, 0.08)',
+    shadowColor: '#0d1f1c',
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   actionSecondaryEmoji: { fontSize: 18 },
   actionSecondaryText: {
     color: '#0d1f1c',
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: -0.1,
   },
 
-  // Footer note
-  captureFooter: {
-    alignItems: 'center',
-    paddingTop: 4,
+  // ---- Footer -----------------------------------------------------
+  captureFooter: { alignItems: 'center', paddingTop: 4 },
+  captureFooterBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(8, 124, 97, 0.1)',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(8, 124, 97, 0.2)',
+    marginBottom: 8,
   },
-  captureFooterLine: {
-    fontSize: 12,
-    fontWeight: '700',
+  captureFooterBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
     color: '#087c61',
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
-    marginBottom: 4,
+    letterSpacing: 0.6,
   },
   captureFooterSub: {
     fontSize: 12,

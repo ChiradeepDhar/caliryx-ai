@@ -122,7 +122,7 @@ export default function NutritionScreen() {
           </View>
           <View style={styles.scanCtaText}>
             <Text style={styles.scanCtaTitle}>Scan your plate</Text>
-            <Text style={styles.scanCtaSubtitle}>AI estimates calories instantly · 2 free / month</Text>
+            <Text style={styles.scanCtaSubtitle}>AI estimates calories instantly · 5 free / month</Text>
           </View>
           <Text style={styles.scanCtaArrow}>›</Text>
         </Pressable>
