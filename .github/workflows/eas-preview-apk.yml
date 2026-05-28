@@ -1,0 +1,105 @@
+name: Build and publish latest Android beta APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: latest-android-beta-apk
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    name: Build preview APK and update beta manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout app branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Build Android preview APK with EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > eas-build-result.json
+
+      - name: Extract APK metadata
+        id: eas
+        shell: bash
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const fs = require('node:fs');
+
+          const appJson = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+          const payload = JSON.parse(fs.readFileSync('eas-build-result.json', 'utf8'));
+          const build = Array.isArray(payload)
+            ? payload[0]
+            : Array.isArray(payload.builds)
+              ? payload.builds[0]
+              : payload.build || payload;
+
+          const artifactUrl =
+            build?.artifacts?.buildUrl ||
+            build?.artifacts?.applicationArchiveUrl ||
+            build?.artifacts?.apkUrl ||
+            build?.artifactUrl ||
+            build?.buildUrl ||
+            build?.applicationArchiveUrl;
+
+          if (!artifactUrl || !artifactUrl.startsWith('https://')) {
+            throw new Error('Could not find HTTPS APK artifact URL in EAS build output');
+          }
+
+          const expo = appJson.expo || {};
+          const runtimeVersion =
+            typeof expo.runtimeVersion === 'string'
+              ? expo.runtimeVersion
+              : expo.version || '';
+
+          const values = {
+            artifact_url: artifactUrl,
+            eas_build_id: build?.id || build?.buildId || '',
+            app_version: build?.appVersion || expo.version || '',
+            runtime_version: build?.runtimeVersion || runtimeVersion,
+            version_code: build?.appBuildVersion || build?.android?.versionCode || expo?.android?.versionCode || '1',
+            updated_at: build?.completedAt || build?.createdAt || new Date().toISOString(),
+          };
+
+          for (const [key, value] of Object.entries(values)) {
+            console.log(`${key}=${value}`);
+          }
+          NODE
+
+      - name: Checkout marketing branch
+        uses: actions/checkout@v4
+        with:
+          ref: marketing-site-refresh
+
+      - name: Write latest APK manifest
+        run: |
+          node scripts/write-apk-release-manifest.mjs \
+            --artifact-url "${{ steps.eas.outputs.artifact_url }}" \
+            --eas-build-id "${{ steps.eas.outputs.eas_build_id }}" \
+            --app-version "${{ steps.eas.outputs.app_version }}" \
+            --runtime-version "${{ steps.eas.outputs.runtime_version }}" \
+            --version-code "${{ steps.eas.outputs.version_code }}" \
+            --updated-at "${{ steps.eas.outputs.updated_at }}"
+
+      - name: Commit latest APK manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add marketing/lib/apk-release-manifest.json
+          git diff --cached --quiet && echo "Manifest unchanged" || git commit -m "chore(beta): publish latest Android APK manifest"
+          git push origin HEAD:marketing-site-refresh
