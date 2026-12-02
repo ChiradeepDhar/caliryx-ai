@@ -88,7 +88,7 @@ jobs:
         # Gitleaks knows ~150 secret patterns (AWS, Stripe, GCP, OpenAI,
         # Supabase JWT, generic high-entropy strings, etc). The action
         # exits non-zero if any are found.
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           # No GITLEAKS_LICENSE needed for public repos; community edition
           # is free up to a limit. For private repos a license key would
