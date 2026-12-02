@@ -32,7 +32,7 @@ jobs:
     name: npm audit (mobile app)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -58,7 +58,7 @@ jobs:
     # feature branch sometimes; this lets the workflow tolerate that).
     if: hashFiles('marketing/package.json') != ''
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -78,7 +78,7 @@ jobs:
     name: Leaked-secret scan (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Fetch full history so we can scan past commits, not just HEAD.
           # If history ever gets huge this is the line to revisit.
